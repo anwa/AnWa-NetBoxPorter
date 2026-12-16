@@ -70,7 +70,7 @@
 
                 <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="370" />
                         <ColumnDefinition Width="16" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
@@ -78,7 +78,15 @@
                 <!-- Object types of the loaded files -->
                 <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Endpunkte" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <DockPanel DockPanel.Dock="Top">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <RadioButton x:Name="MenuLayoutRadio" Content="NetBox-Menü" GroupName="Layout" Margin="0,0,12,0" Checked="OnLayoutChanged"
+                                             ToolTip="Objekttypen wie im Menü der NetBox-Oberfläche anzeigen" />
+                                <RadioButton x:Name="ApiLayoutRadio" Content="API" GroupName="Layout" Checked="OnLayoutChanged"
+                                             ToolTip="Objekttypen nach Apps und Endpunkten der REST-API anzeigen" />
+                            </StackPanel>
+                            <TextBlock Text="Endpunkte" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        </DockPanel>
                         <TextBlock x:Name="TypeInfo" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
                                    Text="Noch keine Exportdatei geladen." />
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
@@ -94,7 +102,7 @@
                                 </Style>
                             </TreeView.ItemContainerStyle>
                             <TreeView.ItemTemplate>
-                                <HierarchicalDataTemplate DataType="{x:Type local:ImportTypeNode}" ItemsSource="{Binding Children}">
+                                <HierarchicalDataTemplate DataType="{x:Type local:TypeNode}" ItemsSource="{Binding Children}">
                                     <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False" AutomationProperties.Name="{Binding Label}">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Label}" />

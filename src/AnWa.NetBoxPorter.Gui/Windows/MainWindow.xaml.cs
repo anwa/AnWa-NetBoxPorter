@@ -198,7 +198,7 @@ public partial class MainWindow : ChromeWindow
     {
         if (Selected is { } profile)
         {
-            new ExportWindow(profile, _clientFactory, _schemaCache, _logger) { Owner = this }.Show();
+            new ExportWindow(profile, _clientFactory, _schemaCache, _store, _logger) { Owner = this }.Show();
         }
     }
 
@@ -206,7 +206,7 @@ public partial class MainWindow : ChromeWindow
     {
         if (Selected is { } profile)
         {
-            new ImportWindow(profile, _clientFactory, _schemaCache, _logger) { Owner = this }.Show();
+            new ImportWindow(profile, _clientFactory, _schemaCache, _store, _logger) { Owner = this }.Show();
         }
     }
 

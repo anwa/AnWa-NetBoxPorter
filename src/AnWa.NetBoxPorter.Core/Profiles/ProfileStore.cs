@@ -118,6 +118,33 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
     }
 
+    /// <summary>How the Windows application shows object types; <see cref="TreeLayout.Menu"/> when none is saved or the file cannot be read.</summary>
+    public TreeLayout LoadTreeLayout()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                return ReadDocument().TreeLayout;
+            }
+            catch (ProfileException)
+            {
+                return TreeLayout.Menu;
+            }
+        }
+    }
+
+    /// <summary>Saves how the Windows application shows object types; the profiles stay as they are.</summary>
+    public void SaveTreeLayout(TreeLayout layout)
+    {
+        lock (_lock)
+        {
+            SettingsDocument document = ReadDocument();
+            document.TreeLayout = layout;
+            WriteDocument(document);
+        }
+    }
+
     /// <summary>Decrypts the token of a profile for a connection.</summary>
     public ApiToken UnprotectToken(ConnectionProfile profile)
     {
@@ -249,6 +276,8 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         public int FormatVersion { get; set; } = CurrentFormatVersion;
 
         public UiTheme Theme { get; set; }
+
+        public TreeLayout TreeLayout { get; set; }
 
         public List<StoredProfile> Profiles { get; set; } = [];
     }

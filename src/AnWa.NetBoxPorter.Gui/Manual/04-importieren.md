@@ -10,7 +10,7 @@ Danach steht unter dem Pfad, wie viele Dateien und Objekte geladen wurden und au
 
 ## Endpunkte
 
-Links stehen die Objekttypen der geladenen Dateien, nach App gruppiert, mit der Zahl ihrer Objekte. Nur die angehakten Typen kommen in den Plan; am Anfang sind alle angehakt. „Alle“ und „Keine“ wählen alle oder keinen.
+Links stehen die Objekttypen der geladenen Dateien mit der Zahl ihrer Objekte, wie beim [Export](03-exportieren.md) wahlweise nach dem NetBox-Menü oder nach API-Apps geordnet. Nur die angehakten Typen kommen in den Plan; am Anfang sind alle angehakt. „Alle“ und „Keine“ wählen alle oder keinen.
 
 > Verweist ein Objekt auf ein Objekt eines nicht gewählten Typs, wird dieses nur im Ziel gesucht. Fehlt es dort, ist das Objekt im Plan ein Fehler.
 

@@ -4,7 +4,12 @@
 
 ## Endpunkte
 
-Links steht der Baum der Apps (`dcim`, `ipam`, …) mit ihren Endpunkten. Ein Häkchen an einer App wählt alle ihre Endpunkte; persönliche Daten wie Lesezeichen oder Benachrichtigungen sind nur einzeln wählbar. Nicht exportierbar sind schreibgeschützte Endpunkte, Plugin-Endpunkte und `users.tokens`.
+Links steht der Baum der Endpunkte. Über dem Baum wählt „NetBox-Menü“ oder „API“ die Ansicht:
+
+- **NetBox-Menü** zeigt die Objekttypen wie das Menü der NetBox-Oberfläche, zum Beispiel „Geräte › Gerätekomponenten › Schnittstellen“. Objekttypen, die das Menü nicht kennt, stehen unter „Weitere“.
+- **API** zeigt die Apps der REST-API (`dcim`, `ipam`, …) mit ihren Endpunkten.
+
+Beim Umschalten bleiben die Häkchen erhalten, und die Wahl wird für das nächste Mal gespeichert. Ein Häkchen an einem Menü, einer Gruppe oder einer App wählt alle Endpunkte darunter; persönliche Daten wie Lesezeichen oder Benachrichtigungen sind nur einzeln wählbar. Nicht exportierbar sind schreibgeschützte Endpunkte, Plugin-Endpunkte und `users.tokens`.
 
 Die Endpunkte stammen aus dem OpenAPI-Schema der Instanz. Es wird je NetBox-Version zwischengespeichert; „Schema neu laden“ holt es neu.
 

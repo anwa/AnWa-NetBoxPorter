@@ -41,15 +41,20 @@ public partial class ImportWindow : ChromeWindow
     private Dictionary<PlanEntry, PlanRow> _rowsByEntry = [];
     private ImportSet? _set;
     private string? _loadedSource;
-    private ObservableCollection<ImportTypeNode> _types = [];
+    private ObservableCollection<TypeNode> _types = [];
+    private readonly ProfileStore _store;
+    private TreeLayout _layout;
 
-    public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
+    public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ProfileStore store, ILogger logger)
     {
         _profile = profile;
         _clientFactory = clientFactory;
         _schemaCache = schemaCache;
+        _store = store;
         _logger = logger;
         InitializeComponent();
+        _layout = store.LoadTreeLayout();
+        (_layout == TreeLayout.Api ? ApiLayoutRadio : MenuLayoutRadio).IsChecked = true;
         Title = $"Import nach „{profile.Name}“";
         Subtitle = profile.BaseUrl.ToString();
         Closing += (_, _) => _work?.Cancel();
@@ -72,7 +77,7 @@ public partial class ImportWindow : ChromeWindow
             return;
         }
 
-        List<string> types = ImportTypeNode.Checked(_types);
+        List<string> types = CheckedTypes();
         if (types.Count == 0)
         {
             ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Keine Endpunkte gewählt", "Links mindestens einen Objekttyp anhaken.");
@@ -449,8 +454,7 @@ public partial class ImportWindow : ChromeWindow
             ImportSet set = await Task.Run(() => ImportSource.Load([source]), cancellation.Token);
             _set = set;
             _loadedSource = source;
-            _types = ImportTypeNode.Build(set, OnTypesChanged);
-            TypeTree.ItemsSource = _types;
+            ShowTree(set.Objects.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase));
             ResultBanner.Visibility = Visibility.Collapsed;
             SourceInfo.Text = Describe(set);
             ShowTypes();
@@ -533,8 +537,8 @@ public partial class ImportWindow : ChromeWindow
 
     private void ShowTypes()
     {
-        List<string> chosen = ImportTypeNode.Checked(_types);
-        int total = _types.Sum(a => a.Children.Count);
+        List<string> chosen = CheckedTypes();
+        int total = _set?.Objects.Count ?? 0;
         int objects = _set is null ? 0 : chosen.Sum(t => _set.Objects[t].Count);
         TypeInfo.Text = _set is null ? "Noch keine Exportdatei geladen."
             : $"{chosen.Count:N0} von {total:N0} Objekttypen gewählt, {objects:N0} Objekte. Nur gewählte Typen kommen in den Plan.";
@@ -552,7 +556,7 @@ public partial class ImportWindow : ChromeWindow
             return;
         }
 
-        ImportTypeNode.SetAll(_types, value);
+        TypeNode.Check(_types, value && _set is not null ? _set.Objects.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>());
         OnTypesChanged();
     }
 
@@ -562,7 +566,43 @@ public partial class ImportWindow : ChromeWindow
         bool loaded = _set is not null;
         TypesAllButton.IsEnabled = idle && loaded;
         TypesNoneButton.IsEnabled = idle && loaded;
-        PlanButton.IsEnabled = idle && loaded && ImportTypeNode.Checked(_types).Count > 0;
+        PlanButton.IsEnabled = idle && loaded && CheckedTypes().Count > 0;
+    }
+
+    private List<string> CheckedTypes() => TypeNode.Checked(_types).Select(l => l.Type).ToList();
+
+    /// <summary>Builds the tree of the loaded object types in the chosen layout and checks <paramref name="checkedTypes"/>.</summary>
+    private void ShowTree(HashSet<string> checkedTypes)
+    {
+        if (_set is not { } set)
+        {
+            return;
+        }
+
+        static string Objects(int count) => count == 1 ? "1 Objekt" : $"{count:N0} Objekte";
+        IEnumerable<TypeLeaf> leaves = set.Objects.Select(o => new TypeLeaf(
+            o.Key, o.Key[(o.Key.IndexOf('.', StringComparison.Ordinal) + 1)..], Objects(o.Value.Count), Objects(o.Value.Count)));
+        _types = TypeNode.Build(leaves, _layout, l => Objects(l.Sum(x => set.Objects[x.Type].Count)), checkedTypes, OnTypesChanged);
+        foreach (TypeNode root in _types)
+        {
+            root.IsExpanded = true;
+        }
+
+        TypeTree.ItemsSource = _types;
+    }
+
+    /// <summary>Switches between the NetBox menu and the API apps; the checked object types stay checked.</summary>
+    private void OnLayoutChanged(object sender, RoutedEventArgs e)
+    {
+        TreeLayout layout = ApiLayoutRadio.IsChecked == true ? TreeLayout.Api : TreeLayout.Menu;
+        if (TypeTree is null || layout == _layout)
+        {
+            return;
+        }
+
+        _layout = layout;
+        ShowTree(CheckedTypes().ToHashSet(StringComparer.OrdinalIgnoreCase));
+        ExportWindow.SaveLayout(_store, layout);
     }
 
     private async void OnBrowseFileClick(object sender, RoutedEventArgs e)
