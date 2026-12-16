@@ -23,7 +23,7 @@ internal static class ProfileCommands
     private static Command List(CliHost host)
     {
         var command = new Command("list", "Alle Profile anzeigen");
-        command.SetAction(parse => Run(host, parse, () =>
+        command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             IReadOnlyList<ConnectionProfile> profiles = host.Store.Load();
             if (parse.GetValue(host.Json))
@@ -66,7 +66,7 @@ internal static class ProfileCommands
         var timeout = TimeoutOption();
 
         var command = new Command("add", "Neues Profil anlegen") { name, url, token, tokenStdin, skipTls, caCert, timeout };
-        command.SetAction(parse => Run(host, parse, () =>
+        command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             string? secret = ReadToken(host, parse, token, tokenStdin, required: true);
             var draft = new ProfileDraft(
@@ -96,7 +96,7 @@ internal static class ProfileCommands
         {
             name, newName, url, token, tokenStdin, skipTls, caCert, timeout,
         };
-        command.SetAction(parse => Run(host, parse, () =>
+        command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             ConnectionProfile current = host.Store.Get(parse.GetValue(name)!);
             string? secret = ReadToken(host, parse, token, tokenStdin, required: false);
@@ -118,7 +118,7 @@ internal static class ProfileCommands
         var name = NameArgument();
         var yes = new Option<bool>("--yes", "-y") { Description = "Ohne Rückfrage entfernen" };
         var command = new Command("remove", "Profil entfernen") { name, yes };
-        command.SetAction(parse => Run(host, parse, () =>
+        command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             ConnectionProfile profile = host.Store.Get(parse.GetValue(name)!);
             if (!parse.GetValue(yes))
@@ -155,7 +155,7 @@ internal static class ProfileCommands
     {
         var name = NameArgument();
         var command = new Command("test", "Verbindung, NetBox-Version, Plugins und Benutzer des Tokens prüfen") { name };
-        command.SetAction((parse, cancellationToken) => RunAsync(host, parse, async () =>
+        command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
         {
             ConnectionProfile profile = host.Store.Get(parse.GetValue(name)!);
             var tester = new ConnectionTester(host.CreateClientFactory(parse.GetValue(host.Verbose)));
@@ -314,42 +314,4 @@ internal static class ProfileCommands
         caCertificate = profile.CaCertificatePath,
         timeoutSeconds = profile.TimeoutSeconds,
     };
-
-    private static int Run(CliHost host, ParseResult parse, Func<int> action) =>
-        RunAsync(host, parse, () => Task.FromResult(action())).GetAwaiter().GetResult();
-
-    /// <summary>Maps the expected errors to exit codes; everything else reaches the handler in <see cref="CliApp"/>.</summary>
-    private static async Task<int> RunAsync(CliHost host, ParseResult parse, Func<Task<int>> action)
-    {
-        try
-        {
-            return await action().ConfigureAwait(false);
-        }
-        catch (ProfileException ex)
-        {
-            return Fail(host, parse, ex.Message, ExitCodes.InvalidUsage);
-        }
-        catch (SecretProtectionException ex)
-        {
-            return Fail(host, parse, ex.Message, ExitCodes.InvalidUsage);
-        }
-        catch (NetBoxConnectionException ex)
-        {
-            return Fail(host, parse, ex.Message, ExitCodes.ConnectionFailed);
-        }
-    }
-
-    private static int Fail(CliHost host, ParseResult parse, string message, int exitCode)
-    {
-        if (parse.GetValue(host.Json))
-        {
-            host.WriteJson(new { error = message, exitCode });
-        }
-        else
-        {
-            host.WriteError(message);
-        }
-
-        return exitCode;
-    }
 }

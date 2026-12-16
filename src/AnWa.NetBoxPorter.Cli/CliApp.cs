@@ -17,6 +17,9 @@ internal static class CliApp
             host.Verbose,
             host.Json,
             ProfileCommands.Create(host),
+            SchemaCommands.Create(host),
+            ExportCommands.Endpoints(host),
+            ExportCommands.Export(host),
         };
 
         ParseResult parseResult = root.Parse(args);

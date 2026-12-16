@@ -27,7 +27,8 @@ internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
         return this;
     }
 
-    public Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken)
+    public Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken,
+        TimeSpan? timeout = null)
     {
         Requests.Add($"{method} {relativePath}");
         return Task.FromResult(_responses.TryGetValue(relativePath, out Func<NetBoxResponse>? response)

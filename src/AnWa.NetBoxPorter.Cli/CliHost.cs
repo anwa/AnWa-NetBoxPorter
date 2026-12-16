@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Core.Schema;
 
 using Microsoft.Extensions.Logging;
 
@@ -22,7 +23,8 @@ internal sealed class CliHost(
     TextWriter output,
     TextWriter error,
     TextReader input,
-    bool isInteractive)
+    bool isInteractive,
+    SchemaCache? schemaCache = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -34,6 +36,9 @@ internal sealed class CliHost(
     };
 
     public ProfileStore Store { get; } = store;
+
+    /// <summary>Local cache of the OpenAPI schemas.</summary>
+    public SchemaCache SchemaCache { get; } = schemaCache ?? SchemaCache.CreateDefault();
 
     /// <summary>Global option: detailed output, including the HTTP requests (never their headers) on stderr.</summary>
     /// <remarks>Options belong to one command tree, so every host creates its own.</remarks>

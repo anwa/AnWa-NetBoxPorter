@@ -4,6 +4,7 @@ using System.Windows.Markup;
 
 using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Core.Schema;
 using AnWa.NetBoxPorter.Gui.Windows;
 
 using AnWaSoft.Design.Wpf.Theming;
@@ -34,6 +35,7 @@ public partial class App : Application
             .AddSingleton<INetBoxClientFactory>(provider => new NetBoxClientFactory(
                 provider.GetRequiredService<ProfileStore>(), provider.GetRequiredService<ILoggerFactory>()))
             .AddSingleton<ConnectionTester>()
+            .AddSingleton(_ => SchemaCache.CreateDefault())
             .AddSingleton<ThemeService>()
             .AddTransient<MainWindow>()
             .BuildServiceProvider();

@@ -10,8 +10,14 @@ public interface INetBoxTransport : IDisposable
     Uri BaseUrl { get; }
 
     /// <summary>Sends a request to a path relative to the base URL, for example <c>api/status/</c>.</summary>
+    /// <param name="method">HTTP method.</param>
+    /// <param name="relativePath">Path and query relative to the base URL.</param>
+    /// <param name="jsonBody">JSON request body, or null.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <param name="timeout">Replaces the timeout of the profile for this request, for slow requests such as the schema.</param>
     /// <exception cref="NetBoxConnectionException">The server could not be reached or did not answer in time.</exception>
-    Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken);
+    Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken,
+        TimeSpan? timeout = null);
 }
 
 /// <summary>Status code and body of a NetBox response.</summary>
@@ -31,3 +37,6 @@ public sealed class NetBoxApiException(int statusCode, string message) : Excepti
     /// <summary>401 or 403: the token is invalid, expired, restricted or lacks permission.</summary>
     public bool IsAuthenticationError => StatusCode is 401 or 403;
 }
+
+/// <summary>The NetBox version of the instance is not supported. The message is meant for the user.</summary>
+public sealed class NetBoxUnsupportedException(string message) : Exception(message);

@@ -9,7 +9,7 @@ It comes as a command-line tool (`netbox-porter`) and a Windows application (`Ne
 | Feature | State |
 |---|---|
 | Connection profiles with encrypted tokens, connection test | available (0.1) |
-| Schema, endpoint list, export of single endpoints (JSON/YAML) | planned (0.2) |
+| Schema, endpoint list, export of endpoints and apps (JSON/YAML) | available (0.2) |
 | Natural keys, references, export with dependencies | planned (0.3) |
 | Import plan (dry run) with dependency graph, cycles and diff | planned (0.4) |
 | Import with `--apply` (create-only, upsert, update-only) | planned (0.5) |
@@ -28,6 +28,12 @@ Supported NetBox versions: 4.5 and newer, as source and as target. Plugin endpoi
 ```text
 dotnet build AnWa.NetBoxPorter.slnx
 dotnet test
+```
+
+The default tests never contact a NetBox instance. The integration tests read from a real instance and run only when the environment variable `NETBOXPORTER_IT_PROFILE` names an existing profile:
+
+```powershell
+$env:NETBOXPORTER_IT_PROFILE = 'lab'; dotnet test
 ```
 
 The Windows application uses the AnWa-Soft design library `AnWaSoft.Design.Wpf` from the local package feed `D:\Workspace\Claude\Design\packages` (see `nuget.config`).
@@ -72,6 +78,9 @@ $env:NETBOX_TOKEN | netbox-porter profile add --name lab --url https://netbox.la
 | `profile edit <name> [--new-name <n>] [--url <u>] [--token <t> \| --token-stdin] [--skip-tls-verify true\|false] [--ca-cert <file>] [--timeout <s>]` | Changes the given values; `--ca-cert ""` removes the CA certificate, `--timeout 0` restores the default |
 | `profile remove <name> [--yes]` | Removes a profile; without `--yes` it asks, and in scripts it refuses |
 | `profile test <name>` | Reads `/api/status/` and `/api/authentication-check/`: NetBox version, plugins, user, groups and directly assigned permissions |
+| `schema --profile <name> --out <file>` | Saves the OpenAPI schema of the instance as JSON |
+| `endpoints --profile <name> [--app <app>] [--refresh-schema]` | Lists the exportable endpoints |
+| `export --profile <name> --select <sel> [--filter <f>] [--format json\|yaml] --out <target> [--page-size <n>] [--refresh-schema]` | Exports objects to a file or a folder |
 
 Global options:
 
@@ -87,26 +96,55 @@ Global options:
 |---|---|
 | 0 | Success |
 | 1 | Unexpected error |
-| 2 | Invalid command line or input: unknown option or profile, invalid value or token format |
+| 2 | Invalid command line or input: unknown option or profile, invalid value or token format, unknown endpoint, filter that applies nowhere, export file not writable |
 | 3 | NetBox not usable: no connection, TLS error, timeout, token rejected or NetBox older than 4.5 |
 | 4 | The import plan contains errors or unresolved dependencies (from 0.4) |
 | 5 | An import with `--apply` failed for some objects (from 0.5) |
+
+## Endpoints and schema
+
+NetBoxPorter reads the endpoints and fields from the OpenAPI schema of each instance (`/api/schema/`); nothing about the NetBox data model is built in. An endpoint is exportable when it lists objects and accepts new ones. Not exportable are read-only endpoints (jobs, object changes, …), plugin endpoints and `users.tokens`, which holds secrets.
+
+NetBox generates the schema on every request, which takes seconds and returns about 15 MB. NetBoxPorter therefore keeps it per NetBox version and plugin list in `%LOCALAPPDATA%\AnWa\NetBoxPorter\schema-cache`. `--refresh-schema` (or "Schema neu laden" in the application) loads it again.
+
+```text
+netbox-porter endpoints --profile lab
+netbox-porter endpoints --profile lab --app dcim --json
+```
+
+## Export
+
+```text
+netbox-porter export --profile prod --select dcim.sites --out sites.yaml
+netbox-porter export -p prod -s dcim,ipam -f site=hq -f dcim.devices:status=active -o ./export
+netbox-porter export -p prod -s tenancy.tenants,extras.tags --format json -o ./export
+```
+
+- `--select` takes apps (`dcim`), endpoints (`dcim.sites`) or object types (`dcim.site`), several times or separated by commas. An app selects all its exportable endpoints except personal data (bookmarks, notifications, subscriptions, table configurations), which can still be selected by endpoint.
+- `--filter name=value` passes a NetBox query parameter to every selected endpoint that knows it and accepts the value (an ID filter such as `site_id` takes no slug); the others are exported unfiltered with a warning. `--filter endpoint:name=value` applies to one endpoint only. A filter that applies nowhere is an error.
+- `--out` with the extension `.json`, `.yaml` or `.yml` writes one file; any other path is a folder with one file per object type that has objects (`dcim.site.yaml`, …). `--format` is needed only for a folder (default YAML) and must match a given file extension.
+- Objects are read in pages of `--page-size` (default 500, at most 1000), ordered by ID.
+
+The file format is described in [docs/file-format.md](docs/file-format.md). In short: a header with tool and NetBox version, profile name, time, selection and filters (never the URL or the token), then the objects per type. Each object keeps its source ID as `$id` and only the fields that can be written; choices are written as their value, tags as slugs, and every reference to another object as `{$ref: <type>, $id: <source ID>, $display: <text>, slug: …}`. Generic references (`assigned_object_type` + `assigned_object_id`, `scope_type` + `scope_id`, cable terminations) become one reference each.
+
+Up to version 0.2, references carry the slug as their only natural key; version 0.3 adds full natural keys and `--with-dependencies`.
 
 ## Windows application
 
 `NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "Neu", "Bearbeiten" and "Entfernen" manage profiles; when editing, an empty token field keeps the stored token. "Verbindung testen" runs the same test as `profile test` and can be cancelled. The application follows the Windows light or dark mode.
 
-CLI and application share the same settings file.
+"Exportieren …" opens the export window for the selected profile: a tree of apps and endpoints to check, a filter field (one filter per line, same syntax as `--filter`), YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type and the filter warnings.
 
-## Planned export and import
+CLI and application share the same settings file and schema cache.
+
+## Planned import
 
 The following describes the planned behaviour of the next milestones; it is not available yet.
 
 ```text
-netbox-porter endpoints --profile lab
-netbox-porter export --profile prod --select dcim.sites,dcim.devices --filter site=hq --with-dependencies --format yaml --out ./export
+netbox-porter export --profile prod --select dcim.devices --filter site=hq --with-dependencies --out ./export
 netbox-porter import --profile lab --in ./export --mode upsert
 netbox-porter import --profile lab --in ./export --mode upsert --apply
 ```
 
-Endpoints and fields are read from the OpenAPI schema of each instance. An import without `--apply` only shows the plan: create, update (with field diff), skip or error per object, and unresolved dependencies.
+An import without `--apply` only shows the plan: create, update (with field diff), skip or error per object, and unresolved dependencies.
