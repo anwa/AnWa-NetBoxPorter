@@ -10,7 +10,7 @@ It comes as a command-line tool (`netbox-porter`) and a Windows application (`Ne
 |---|---|
 | Connection profiles with encrypted tokens, connection test | available (0.1) |
 | Schema, endpoint list, export of endpoints and apps (JSON/YAML) | available (0.2) |
-| Natural keys, references, export with dependencies | planned (0.3) |
+| Natural keys, references, export with dependencies | done (0.3) |
 | Import plan (dry run) with dependency graph, cycles and diff | planned (0.4) |
 | Import with `--apply` (create-only, upsert, update-only) | planned (0.5) |
 | Bulk requests, result log | planned (0.6) |
@@ -118,22 +118,24 @@ netbox-porter endpoints --profile lab --app dcim --json
 netbox-porter export --profile prod --select dcim.sites --out sites.yaml
 netbox-porter export -p prod -s dcim,ipam -f site=hq -f dcim.devices:status=active -o ./export
 netbox-porter export -p prod -s tenancy.tenants,extras.tags --format json -o ./export
+netbox-porter export -p prod -s dcim.devices -f site=hq --with-dependencies -o hq.yaml
 ```
 
 - `--select` takes apps (`dcim`), endpoints (`dcim.sites`) or object types (`dcim.site`), several times or separated by commas. An app selects all its exportable endpoints except personal data (bookmarks, notifications, subscriptions, table configurations), which can still be selected by endpoint.
 - `--filter name=value` passes a NetBox query parameter to every selected endpoint that knows it and accepts the value (an ID filter such as `site_id` takes no slug); the others are exported unfiltered with a warning. `--filter endpoint:name=value` applies to one endpoint only. A filter that applies nowhere is an error.
 - `--out` with the extension `.json`, `.yaml` or `.yml` writes one file; any other path is a folder with one file per object type that has objects (`dcim.site.yaml`, …). `--format` is needed only for a folder (default YAML) and must match a given file extension.
+- `--with-dependencies` / `-d` adds every object the selection refers to, and the objects those refer to, until nothing is missing: for devices of a site, for example, the site, its region, the device types, their manufacturers, roles, platforms, racks and VLANs. The summary shows how many objects of each type were added. Users, groups, owners and permissions are not added; references to them keep their key, and they can be selected explicitly.
 - Objects are read in pages of `--page-size` (default 500, at most 1000), ordered by ID.
 
-The file format is described in [docs/file-format.md](docs/file-format.md). In short: a header with tool and NetBox version, profile name, time, selection and filters (never the URL or the token), then the objects per type. Each object keeps its source ID as `$id` and only the fields that can be written; choices are written as their value, tags as slugs, and every reference to another object as `{$ref: <type>, $id: <source ID>, $display: <text>, slug: …}`. Generic references (`assigned_object_type` + `assigned_object_id`, `scope_type` + `scope_id`, cable terminations) become one reference each.
+The file format is described in [docs/file-format.md](docs/file-format.md). In short: a header with tool and NetBox version, profile name, time, selection and filters (never the URL or the token), then the objects per type. Each object keeps its source ID as `$id` and only the fields that can be written; choices are written as their value, tags as slugs, and every reference to another object as `{$ref: <type>, $id: <source ID>, $display: <text>, <natural key>}`. Generic references (`assigned_object_type` + `assigned_object_id`, `scope_type` + `scope_id`, cable terminations) become one reference each.
 
-Up to version 0.2, references carry the slug as their only natural key; version 0.3 adds full natural keys and `--with-dependencies`.
+The natural key identifies the target in any instance: `slug` for a site, `manufacturer` and `slug` for a device type, `site`, `tenant` and `name` for a device, `device` and `name` for an interface, `vrf` and `address` for an IP address. [docs/natural-keys.md](docs/natural-keys.md) lists the keys of all types. Keys of objects outside the export are read by ID with only the key fields. A reference whose target cannot be read keeps `$id` and `$display` and is reported as a warning.
 
 ## Windows application
 
 `NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "Neu", "Bearbeiten" and "Entfernen" manage profiles; when editing, an empty token field keeps the stored token. "Verbindung testen" runs the same test as `profile test` and can be cancelled. The application follows the Windows light or dark mode.
 
-"Exportieren …" opens the export window for the selected profile: a tree of apps and endpoints to check, a filter field (one filter per line, same syntax as `--filter`), YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type and the filter warnings.
+"Exportieren …" opens the export window for the selected profile: a tree of apps and endpoints to check, a filter field (one filter per line, same syntax as `--filter`), "Abhängigkeiten mitexportieren", YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type, how many of them were added as dependencies, and the warnings.
 
 CLI and application share the same settings file and schema cache.
 
@@ -142,7 +144,6 @@ CLI and application share the same settings file and schema cache.
 The following describes the planned behaviour of the next milestones; it is not available yet.
 
 ```text
-netbox-porter export --profile prod --select dcim.devices --filter site=hq --with-dependencies --out ./export
 netbox-porter import --profile lab --in ./export --mode upsert
 netbox-porter import --profile lab --in ./export --mode upsert --apply
 ```

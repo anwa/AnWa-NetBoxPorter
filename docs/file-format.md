@@ -18,13 +18,14 @@ format: anwa-netboxporter
 formatVersion: 1
 tool:
   name: AnWa NetBoxPorter
-  version: 0.2.0
+  version: 0.3.0
 source:
   profile: prod
   netboxVersion: 4.7.7
 exportedAt: "2026-12-16T09:30:00+00:00"
 selection: [dcim.sites, dcim.devices]
 filters: ["site=hq"]
+withDependencies: false
 objects:
   dcim.site:
     - $id: 12
@@ -46,6 +47,7 @@ objects:
 | `source.netboxVersion` | NetBox version of the source. |
 | `exportedAt` | Time of the export, ISO 8601 with offset. |
 | `selection`, `filters` | The selection and the filters as given to the export. |
+| `withDependencies` | `true` when the export added the objects the selection refers to. Optional; missing means `false`. |
 | `objects` | The objects, grouped by object type and sorted by source ID within a type. |
 
 ## Object types
@@ -59,6 +61,7 @@ An object contains:
 - `$id`: the ID of the object in the source instance. It identifies the object within the export and links references to it. It is never written to the target.
 - Every field that the target can write, taken from the writable request schema of the source instance. Read-only and computed fields (`id`, `url`, `display`, `created`, `last_updated`, counters, `_depth`, `config_context`, …) are left out.
 - Fields with `null` or an empty value are written as such, so that an import can clear them.
+- File uploads (`front_image`, `rear_image` of device types, the `image` of image attachments) are left out; they are not part of the REST data.
 
 Values:
 
@@ -92,7 +95,19 @@ device_type: {$ref: dcim.devicetype, $id: 4, $display: Precision 3460, manufactu
 
 An import resolves a reference in this order: an object of the same export with the same `$id`, an object in the target found by the natural key, otherwise it reports a missing dependency.
 
-The natural key fields depend on a key table per object type. Up to version 0.2 of the tool only `slug` is written; version 0.3 adds the full natural keys. A reference without natural key fields can only be resolved within the export.
+The natural key fields come from a key table per object type, described with all types in [natural-keys.md](natural-keys.md). Some examples:
+
+```yaml
+device: {$ref: dcim.device, $id: 46, $display: sw1, site: {slug: hq}, tenant: null, name: sw1}
+interface: {$ref: dcim.interface, $id: 1329, $display: eth0, device: {site: {slug: hq}, tenant: null, name: sw1}, name: eth0}
+address: {$ref: ipam.ipaddress, $id: 26, $display: 10.0.0.1/24, vrf: null, address: 10.0.0.1/24}
+assigned_object: {$ref: dcim.interface, $id: 1329, $display: eth0, device: {...}, name: eth0}
+```
+
+- Nested parts of a key are written without `$ref`. A generic reference inside a key keeps `$ref`, because its type varies: `{mac_address: "AA:BB:CC:DD:EE:FF", assigned_object: {$ref: dcim.interface, device: {...}, name: eth0}}`.
+- `null` in a key means "none" and is part of the key.
+- A target without a key (journal entries) gets only `$ref`, `$id` and `$display`. A key part whose own target has no key is written as `{$id: <source ID>}`. Such references can only be resolved within the export.
+- When the source cannot read a target (no permission, deleted meanwhile), the reference keeps `$ref`, `$id` and `$display`, and the export reports a warning.
 
 ## Compatibility
 

@@ -2,6 +2,19 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- Natural keys for all 131 core object types of NetBox 4.7, listed in `docs/natural-keys.md`, with a default rule for types that are not in the table. References carry the full key of their target; key parts that are references are written as nested keys, generic ones with `$ref`.
+- Keys of objects outside the export are read by ID with only their key fields, in batches. References to objects that cannot be read are reported as warnings.
+- `export --with-dependencies` (`-d`) and "Abhängigkeiten mitexportieren" in the export window add all objects the selection refers to, transitively. Users, groups, owners and permissions are not followed. The header records `withDependencies`, the summary shows the added objects per type.
+
+### Changed
+
+- File upload fields (device type images, image attachments) are no longer exported; they held URLs of the source instance.
+- References no longer carry only the slug; see `docs/file-format.md`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

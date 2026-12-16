@@ -230,6 +230,22 @@ public sealed class CliTests : IDisposable
         Assert.DoesNotContain(TestTokens.V2, File.ReadAllText(file), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ExportWithDependenciesMarksTheFile()
+    {
+        AddLabProfile();
+        _transport = SchemaServer().With(SitesQuery(), 200,
+            """{"count": 1, "results": [{"id": 4, "name": "HQ", "slug": "hq", "status": {"value": "active", "label": "Active"}, "tags": []}]}""");
+        string file = _temp.File("sites.json");
+
+        var (exitCode, output, _) = await Run("export", "-p", "lab", "-s", "dcim.sites", "-f", "status=active", "--with-dependencies", "-o", file, "--json");
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        using JsonDocument json = JsonDocument.Parse(output);
+        Assert.Equal(JsonValueKind.Object, json.RootElement.GetProperty("dependencies").ValueKind);
+        Assert.True(ExportFileWriter.Read(file).Header.WithDependencies);
+    }
+
     [Theory]
     [InlineData("--select", "dcim.nothing")]
     [InlineData("--filter", "nothing=1")]

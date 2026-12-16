@@ -99,7 +99,7 @@ public sealed class SchemaCatalogTests
     }
 
     [Theory]
-    [InlineData("dcim", new[] { "dcim.cable", "dcim.devicerole", "dcim.devicetype", "dcim.device", "dcim.frontport", "dcim.interface", "dcim.manufacturer", "dcim.rearport", "dcim.region", "dcim.site" })]
+    [InlineData("dcim", new[] { "dcim.cable", "dcim.devicerole", "dcim.devicetype", "dcim.device", "dcim.frontport", "dcim.interface", "dcim.macaddress", "dcim.manufacturer", "dcim.rearport", "dcim.region", "dcim.site" })]
     [InlineData("dcim.sites", new[] { "dcim.site" })]
     [InlineData("dcim.site, ipam.vrfs", new[] { "dcim.site", "ipam.vrf" })]
     [InlineData("extras", new[] { "extras.tag" })]
