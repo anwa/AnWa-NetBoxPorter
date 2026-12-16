@@ -1,0 +1,19 @@
+{
+  "id": 7,
+  "url": "https://netbox.test/api/users/users/7/",
+  "display_url": "https://netbox.test/users/users/7/",
+  "display": "porter",
+  "username": "porter",
+  "first_name": "",
+  "last_name": "",
+  "email": "",
+  "is_active": true,
+  "date_joined": "2026-12-01T10:00:00Z",
+  "last_login": null,
+  "groups": [
+    { "id": 2, "url": "https://netbox.test/api/users/groups/2/", "display": "Importers", "name": "Importers", "description": "" }
+  ],
+  "permissions": [
+    { "id": 5, "url": "https://netbox.test/api/users/permissions/5/", "display": "DCIM write", "name": "DCIM write", "description": "" }
+  ]
+}

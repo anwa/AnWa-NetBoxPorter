@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnWa.NetBoxPorter.Cli/AnWa.NetBoxPorter.Cli.csproj" />
+    <Project Path="src/AnWa.NetBoxPorter.Core/AnWa.NetBoxPorter.Core.csproj" />
+    <Project Path="src/AnWa.NetBoxPorter.Gui/AnWa.NetBoxPorter.Gui.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnWa.NetBoxPorter.Tests/AnWa.NetBoxPorter.Tests.csproj" />
+  </Folder>
+</Solution>

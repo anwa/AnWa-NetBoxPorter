@@ -1,0 +1,14 @@
+<!-- NetBoxPorter styles on top of the AnWa-Soft design library (AnWaSoft.Design.Wpf). Colours, the title bar and the
+     shared styles come from the library; this dictionary only adds the application icon. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:aw="https://anwa-soft.de/design/wpf">
+
+    <Style x:Key="AppWindow" TargetType="aw:ChromeWindow" BasedOn="{StaticResource AnWaSoft.Window}">
+        <Setter Property="Icon" Value="pack://application:,,,/Resources/AppIcon.ico" />
+    </Style>
+
+    <Style x:Key="AppDialog" TargetType="aw:ChromeWindow" BasedOn="{StaticResource AnWaSoft.Dialog}">
+        <Setter Property="Icon" Value="pack://application:,,,/Resources/AppIcon.ico" />
+    </Style>
+</ResourceDictionary>
