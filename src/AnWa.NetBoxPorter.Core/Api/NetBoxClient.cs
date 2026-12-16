@@ -83,6 +83,14 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
     public Task<JsonElement> UpdateAsync(string objectPath, JsonNode body, CancellationToken cancellationToken = default) =>
         SendJsonAsync(HttpMethod.Patch, objectPath, body, cancellationToken);
 
+    /// <summary>Creates several objects of one type with one POST of a list; NetBox writes all or none and returns them in order.</summary>
+    public Task<JsonElement> CreateManyAsync(string listPath, JsonArray bodies, CancellationToken cancellationToken = default) =>
+        SendJsonAsync(HttpMethod.Post, listPath, bodies, cancellationToken);
+
+    /// <summary>Changes several objects of one type with one PATCH of a list; every item carries its <c>id</c>. All or none.</summary>
+    public Task<JsonElement> UpdateManyAsync(string listPath, JsonArray bodies, CancellationToken cancellationToken = default) =>
+        SendJsonAsync(HttpMethod.Patch, listPath, bodies, cancellationToken);
+
     public void Dispose() => transport.Dispose();
 
     /// <summary>A write request. The body is never logged: it is user data and can be large.</summary>

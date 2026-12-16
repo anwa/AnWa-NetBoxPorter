@@ -4,18 +4,16 @@ AnWa NetBoxPorter moves data between NetBox instances. It reads objects through 
 
 It comes as a command-line tool (`netbox-porter`) and a Windows application (`NetBoxPorter`). The user interface is German.
 
-## Status
+## Features
 
-| Feature | State |
-|---|---|
-| Connection profiles with encrypted tokens, connection test | available (0.1) |
-| Schema, endpoint list, export of endpoints and apps (JSON/YAML) | available (0.2) |
-| Natural keys, references, export with dependencies | available (0.3) |
-| Import plan (dry run) with dependency graph, cycles and diff | available (0.4) |
-| Import with `--apply` (create-only, upsert, update-only) | available (0.5) |
-| Bulk requests, result log | planned (0.6) |
+- Connection profiles with tokens encrypted for the Windows user, legacy and v2 tokens, connection test with version, plugins and permissions.
+- Export of apps, endpoints or object types to one JSON or YAML file or a folder, with NetBox filters, optionally with every object the selection refers to.
+- References as natural keys (a site by its slug, a device by site, tenant and name, …), so that an export can be imported into any instance.
+- Import plan without writing: every object is matched by its natural key and created, updated with a field diff, left unchanged or skipped (`create-only`, `upsert`, `update-only`); missing references are errors; the order follows the references, cycles are broken in two steps.
+- Import with bulk requests and fallback to single requests, adoption of components that NetBox creates from device type templates, result per object and as a log file.
+- Everything in the command line and in the Windows application.
 
-Supported NetBox versions: 4.5 and newer, as source and as target. Plugin endpoints are not supported. NetBoxPorter never deletes objects in the target.
+Supported NetBox versions: 4.5 and newer, as source and as target. Plugin endpoints are not supported. NetBoxPorter never deletes objects in the target. The changes of each version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
@@ -32,6 +30,24 @@ From version 0.4.0 on, every minor version is released on GitHub (https://github
 
 Both are self-contained. A newer MSI replaces the installed version; profiles in `%APPDATA%\AnWa\NetBoxPorter` and the schema cache in `%LOCALAPPDATA%\AnWa\NetBoxPorter` are kept, also on uninstall. How the MSI is built is described in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+## Quick start
+
+```powershell
+# 1. One profile per instance; the token is asked for with hidden input.
+netbox-porter profile add --name prod --url https://netbox.example.com
+netbox-porter profile add --name lab --url https://netbox-lab.example.com
+netbox-porter profile test lab
+
+# 2. Export the devices and interfaces of a site with everything they refer to.
+netbox-porter export -p prod -s dcim.devices,dcim.interfaces -f site=hq --with-dependencies -o hq.yaml
+
+# 3. See what an import into lab would do, then do it.
+netbox-porter import -p lab -i hq.yaml --details
+netbox-porter import -p lab -i hq.yaml --apply --log hq-import.json
+```
+
+In the Windows application the same steps are "Neu" (profile), "Exportieren …" and "Importieren …" with "Plan erstellen" and "Übernehmen".
+
 ## Building
 
 ```text
@@ -39,7 +55,7 @@ dotnet build AnWa.NetBoxPorter.slnx
 dotnet test
 ```
 
-The default tests never contact a NetBox instance. The integration tests read from a real instance and run only when the environment variable `NETBOXPORTER_IT_PROFILE` names an existing profile:
+The default tests never contact a NetBox instance. The integration tests run against a real test instance only when the environment variable `NETBOXPORTER_IT_PROFILE` names an existing profile. They read from it and also write: they create or update a tag and a site with the slug `porter-it`. Never point them at a production instance.
 
 ```powershell
 $env:NETBOXPORTER_IT_PROFILE = 'lab'; dotnet test
@@ -90,7 +106,7 @@ $env:NETBOX_TOKEN | netbox-porter profile add --name lab --url https://netbox.la
 | `schema --profile <name> --out <file>` | Saves the OpenAPI schema of the instance as JSON |
 | `endpoints --profile <name> [--app <app>] [--refresh-schema]` | Lists the exportable endpoints |
 | `export --profile <name> --select <sel> [--filter <f>] [--with-dependencies] [--format json\|yaml] --out <target> [--page-size <n>] [--refresh-schema]` | Exports objects to a file or a folder |
-| `import --profile <target> --in <file or folder> [--mode create-only\|upsert\|update-only] [--details] [--apply [--yes] [--skip-errors]] [--refresh-schema]` | Plans the import into the target; with `--apply` carries it out |
+| `import --profile <target> --in <file or folder> [--mode create-only\|upsert\|update-only] [--details] [--apply [--yes] [--skip-errors] [--batch-size <n>] [--log <file>]] [--refresh-schema]` | Plans the import into the target; with `--apply` carries it out |
 
 Global options:
 
@@ -106,7 +122,7 @@ Global options:
 |---|---|
 | 0 | Success |
 | 1 | Unexpected error |
-| 2 | Invalid command line or input: unknown option or profile, invalid value or token format, unknown endpoint, filter that applies nowhere, export file not writable |
+| 2 | Invalid command line or input: unknown option or profile, invalid value or token format, unknown endpoint, filter that applies nowhere, export file or result log not writable |
 | 3 | NetBox not usable: no connection, TLS error, timeout, token rejected or NetBox older than 4.5 |
 | 4 | The import plan contains errors or unresolved dependencies |
 | 5 | An import with `--apply` failed for some objects, or was cancelled or aborted |
@@ -145,7 +161,7 @@ The natural key identifies the target in any instance: `slug` for a site, `manuf
 
 `NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "Neu", "Bearbeiten" and "Entfernen" manage profiles; when editing, an empty token field keeps the stored token. "Verbindung testen" runs the same test as `profile test` and can be cancelled. The application follows the Windows light or dark mode.
 
-"Importieren …" opens the import window for the selected profile as target: an export file or folder, the mode, and the plan as a table with step, action, type, object and details (changed fields, fields of the second step, error messages), filtered to new, changed and failed objects, only errors, or all objects. "Übernehmen" carries out the plan after a confirmation and then shows the result per object in the same table; with errors in the plan it is only available when "Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" is checked. Changing the source or the mode requires a new plan.
+"Importieren …" opens the import window for the selected profile as target: an export file or folder, the mode, and the plan as a table with step, action, type, object and details (changed fields, fields of the second step, error messages), filtered to new, changed and failed objects, only errors, or all objects. "Übernehmen" carries out the plan after a confirmation and then shows the result per object in the same table; with errors in the plan it is only available when "Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" is checked. Changing the source or the mode requires a new plan. After an import, "Protokoll speichern …" writes the result log.
 
 "Exportieren …" opens the export window for the selected profile: a tree of apps and endpoints to check, a filter field (one filter per line, same syntax as `--filter`), "Abhängigkeiten mitexportieren", YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type, how many of them were added as dependencies, and the warnings.
 
@@ -181,10 +197,21 @@ With `--apply` the plan is carried out after it is shown:
 
 - It asks for confirmation; `--yes` skips the question, and in scripts or with `--json` it is required.
 - A plan with errors is not applied; `--skip-errors` applies the objects without errors (objects that depend on an object with an error are errors themselves and are left out too).
-- Objects are created and updated one by one in the order of the plan; fields deferred to break a cycle are set afterwards. An update sends only the changed fields, and of the custom fields only the changed ones.
+- Objects are written in the order of the plan; fields deferred to break a cycle are set afterwards. An update sends only the changed fields, and of the custom fields only the changed ones.
+- Consecutive objects of one type that do not refer to each other are written with one request of up to `--batch-size` objects (default 50, at most 1000; 1 writes every object on its own). NetBox writes such a request completely or not at all; when it rejects one, its objects are written one by one, so that only the rejected objects fail.
 - Components that NetBox creates from the templates of a new device or module (interfaces, console and power ports, front and rear ports, device and module bays, inventory items) are not created twice: the existing component of the same name is updated with the imported fields.
 - When NetBox rejects an object, its error message is reported, the objects that depend on it fail too, and all other objects are still imported. A lost connection or a rejected token stops the import; Ctrl+C stops it before the next request. Nothing is ever deleted.
-- The result lists the counts per type and every failed object; `--details` lists every object that was written, with its ID in the target. The exit code is 5 when an object failed or the import did not run to the end, otherwise 0.
+- The result lists the counts per type, every failed object and the number of requests; `--details` lists every object that was written, with its ID in the target. The exit code is 5 when an object failed or the import did not run to the end, otherwise 0.
+- `--log <file>` writes the result as JSON: target profile and NetBox version, files, mode, times, requests, and for every object the planned action, the changed fields, the outcome, the ID in the target and the messages. The URL and the token are never written. If the log cannot be written, the exit code is 2.
+
+## Limits
+
+- Plugin endpoints and plugin fields are ignored; a type or field that the target does not know is reported.
+- Nothing is ever deleted in the target, also not objects that are missing in the export.
+- File uploads (device type images, image attachments) are not exported.
+- Users, groups, owners and permissions are not added as dependencies; they can be exported and imported explicitly. Tokens are never exported.
+- Choice values and required fields are checked by NetBox when an object is written, not by the plan.
+- The plan reflects the target at the time it is made; an import applies it right away. Running the same import again is safe: written objects are then found and unchanged.
 
 ## License
 

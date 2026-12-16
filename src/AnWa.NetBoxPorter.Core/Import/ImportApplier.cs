@@ -11,11 +11,19 @@ namespace AnWa.NetBoxPorter.Core.Import;
 
 /// <summary>
 /// Applies an import plan to the target: creates and updates the objects in the order of the plan, then sets the
-/// deferred fields in a second step. An object whose reference cannot be resolved, or that NetBox rejects, fails; the
+/// deferred fields in a second step. Objects of one type that do not depend on each other are written together with
+/// one request (bulk); when NetBox rejects such a request, which writes all objects or none, they are written one by
+/// one to find the rejected ones. An object whose reference cannot be resolved, or that NetBox rejects, fails; the
 /// objects that depend on it fail too, all others are still imported. Nothing is ever deleted.
 /// </summary>
 public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
 {
+    /// <summary>Objects per bulk request unless the caller chooses otherwise.</summary>
+    public const int DefaultBatchSize = 50;
+
+    /// <summary>Largest batch size accepted.</summary>
+    public const int MaxBatchSize = 1000;
+
     /// <summary>
     /// Components that NetBox creates from the templates of a device type or module type. When the device or module
     /// is created by the import, such a component already exists and is updated instead of created.
@@ -26,26 +34,32 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         "dcim.frontport", "dcim.rearport", "dcim.devicebay", "dcim.modulebay", "dcim.inventoryitem",
     };
 
+    private const string SecondStepPrefix = "Zweiter Schritt: ";
+
     private static readonly HashSet<string> ComponentParents = new(StringComparer.Ordinal) { "dcim.device", "dcim.module" };
 
     /// <param name="plan">A plan of <see cref="ImportPlanner"/>, made against the same target just before.</param>
     /// <param name="skipErrors">Import the objects without errors when the plan has errors; otherwise such a plan is refused.</param>
     /// <param name="progress">Receives the progress of both steps.</param>
     /// <param name="cancellationToken">Stops before the next request; the result names what was done.</param>
+    /// <param name="batchSize">Objects per request, 1 to <see cref="MaxBatchSize"/>; 1 writes every object on its own.</param>
     public async Task<ImportResult> ApplyAsync(
         ImportPlan plan,
         bool skipErrors = false,
         IProgress<ApplyProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int batchSize = DefaultBatchSize)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(batchSize, MaxBatchSize);
         PlanContext context = plan.Context ?? throw new ArgumentException("The plan was not made by ImportPlanner.", nameof(plan));
         if (plan.HasErrors && !skipErrors)
         {
             throw new InvalidOperationException("The plan has errors.");
         }
 
-        var result = new ImportResult(plan);
+        var result = new ImportResult(plan) { BatchSize = batchSize, StartedAt = DateTimeOffset.Now };
         var results = new Dictionary<PlanEntry, ApplyEntry>();
         foreach (PlanEntry entry in plan.Entries)
         {
@@ -71,33 +85,31 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             result.Entries.Add(applied);
         }
 
-        var run = new Run(client, catalog, context, results);
+        var run = new Run(client, catalog, context, results, result, cancellationToken);
         List<PlanEntry> ordered = plan.Entries.Where(e => e.Step > 0).OrderBy(e => e.Step).ToList();
-        List<PlanEntry> second = ordered.Where(e => e.Deferred.Count > 0).ToList();
-        ApplyEntry? current = null;
+        List<ApplyEntry> current = [];
         try
         {
-            for (int i = 0; i < ordered.Count; i++)
+            int done = 0;
+            foreach (List<PlanEntry> batch in Batches(ordered, batchSize))
             {
-                PlanEntry entry = ordered[i];
-                progress?.Report(new ApplyProgress(1, entry.Type, i, ordered.Count));
+                progress?.Report(new ApplyProgress(1, batch[0].Type, done, ordered.Count));
                 cancellationToken.ThrowIfCancellationRequested();
-                current = results[entry];
-                await Attempt(current, () => run.FirstStepAsync(entry, current, cancellationToken)).ConfigureAwait(false);
-                current.Done = true;
+                current = batch.Select(e => results[e]).ToList();
+                await run.FirstStepAsync(batch).ConfigureAwait(false);
+                current.ForEach(a => a.Done = true);
+                done += batch.Count;
             }
 
-            current = null;
-            for (int i = 0; i < second.Count; i++)
+            current = [];
+            List<PlanEntry> second = ordered.Where(e => e.Deferred.Count > 0 && results[e].Outcome is ApplyOutcome.Created or ApplyOutcome.Updated).ToList();
+            done = 0;
+            foreach (List<PlanEntry> batch in second.GroupBy(e => e.Type, StringComparer.Ordinal).SelectMany(g => g.Chunk(batchSize)).Select(c => c.ToList()))
             {
-                PlanEntry entry = second[i];
-                progress?.Report(new ApplyProgress(2, entry.Type, i, second.Count));
+                progress?.Report(new ApplyProgress(2, batch[0].Type, done, second.Count));
                 cancellationToken.ThrowIfCancellationRequested();
-                ApplyEntry applied = results[entry];
-                if (applied.Outcome is ApplyOutcome.Created or ApplyOutcome.Updated)
-                {
-                    await Attempt(applied, () => run.SecondStepAsync(entry, applied, cancellationToken), "Zweiter Schritt: ").ConfigureAwait(false);
-                }
+                await run.SecondStepAsync(batch).ConfigureAwait(false);
+                done += batch.Count;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -107,7 +119,10 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         catch (NetBoxConnectionException ex)
         {
             result.AbortReason = ex.Message;
-            current?.Messages.Add("Die Verbindung ist bei diesem Objekt abgebrochen; ob NetBox es geschrieben hat, ist unbekannt.");
+            foreach (ApplyEntry applied in current.Where(a => !a.Done))
+            {
+                applied.Messages.Add("Die Verbindung ist bei diesem Objekt abgebrochen; ob NetBox es geschrieben hat, ist unbekannt.");
+            }
         }
         catch (NetBoxApiException ex) when (ex.StatusCode == 401)
         {
@@ -118,33 +133,46 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         {
             foreach (ApplyEntry applied in result.Entries.Where(e => !e.Done))
             {
+                applied.Outcome = applied.Outcome == ApplyOutcome.Failed ? ApplyOutcome.Failed : ApplyOutcome.NotRun;
                 applied.Messages.Add(result.Cancelled ? "Nicht ausgeführt: der Import wurde abgebrochen." : "Nicht ausgeführt: der Import wurde vorzeitig beendet.");
             }
 
-            foreach (ApplyEntry applied in result.Entries.Where(e => e.Done && e.Plan.Deferred.Count > 0 && e.Outcome is ApplyOutcome.Created or ApplyOutcome.Updated
-                && !e.Messages.Any(m => m.StartsWith("Zweiter Schritt", StringComparison.Ordinal))))
+            foreach (ApplyEntry applied in result.Entries.Where(e => e.Done && e.Plan.Deferred.Count > 0 && !e.SecondStepDone
+                && e.Outcome is ApplyOutcome.Created or ApplyOutcome.Updated))
             {
                 applied.Messages.Add($"Zweiter Schritt nicht ausgeführt: {string.Join(", ", applied.Plan.Deferred)} fehlt noch.");
             }
         }
 
+        result.FinishedAt = DateTimeOffset.Now;
         return result;
     }
 
-    /// <summary>Runs one request; a rejected request or an unresolvable reference fails only this object.</summary>
-    private static async Task Attempt(ApplyEntry applied, Func<Task> action, string prefix = "")
+    /// <summary>
+    /// Consecutive objects of the plan with the same type and action that do not depend on each other, at most
+    /// <paramref name="batchSize"/>: they can be written with one request.
+    /// </summary>
+    internal static IEnumerable<List<PlanEntry>> Batches(IReadOnlyList<PlanEntry> ordered, int batchSize)
     {
-        try
+        var batch = new List<PlanEntry>();
+        var members = new HashSet<PlanEntry>();
+        foreach (PlanEntry entry in ordered)
         {
-            await action().ConfigureAwait(false);
+            if (batch.Count > 0 && (batch.Count >= batchSize || entry.Type != batch[0].Type || entry.Action != batch[0].Action
+                || entry.DependsOn.Overlaps(members)))
+            {
+                yield return batch;
+                batch = [];
+                members.Clear();
+            }
+
+            batch.Add(entry);
+            members.Add(entry);
         }
-        catch (UnresolvedReferenceException ex)
+
+        if (batch.Count > 0)
         {
-            applied.Fail(prefix + ex.Message);
-        }
-        catch (NetBoxApiException ex) when (ex.StatusCode != 401)
-        {
-            applied.Fail(prefix + ex.Message);
+            yield return batch;
         }
     }
 
@@ -155,70 +183,207 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         private readonly SchemaCatalog _catalog;
         private readonly PlanContext _context;
         private readonly Dictionary<PlanEntry, ApplyEntry> _results;
+        private readonly ImportResult _result;
+        private readonly CancellationToken _cancellationToken;
         private readonly HashSet<PlanEntry> _createdParents = [];
+        private readonly Dictionary<(string Type, long Device), Dictionary<string, List<long>>> _components = [];
         private readonly PayloadBuilder _builder;
 
-        public Run(NetBoxClient client, SchemaCatalog catalog, PlanContext context, Dictionary<PlanEntry, ApplyEntry> results)
+        public Run(NetBoxClient client, SchemaCatalog catalog, PlanContext context, Dictionary<PlanEntry, ApplyEntry> results, ImportResult result,
+            CancellationToken cancellationToken)
         {
             _client = client;
             _catalog = catalog;
             _context = context;
             _results = results;
+            _result = result;
+            _cancellationToken = cancellationToken;
             _builder = new PayloadBuilder(Resolve, ResolveTag);
         }
 
-        private NetBoxClient Client => _client;
+        /// <summary>A request for one object: its plan entry, result and body; <c>Id</c> is the object to change, null to create one.</summary>
+        private sealed record Write(PlanEntry Entry, ApplyEntry Applied, JsonObject Body, long? Id);
 
-        public async Task FirstStepAsync(PlanEntry entry, ApplyEntry applied, CancellationToken cancellationToken)
+        public async Task FirstStepAsync(List<PlanEntry> batch)
         {
-            ObjectTypeInfo type = Type(entry);
-            if (entry.Action == PlanAction.Create)
+            ObjectTypeInfo type = Type(batch[0]);
+            var creates = new List<Write>();
+            var updates = new List<Write>();
+            foreach (PlanEntry entry in batch)
             {
-                JsonObject body = _builder.Build(type, entry.Source, name => !entry.Deferred.Contains(name));
-                if (CreatedWithParent(entry) && await FindComponentAsync(type, body, cancellationToken).ConfigureAwait(false) is { } existing)
+                ApplyEntry applied = _results[entry];
+                try
                 {
-                    await Client.UpdateAsync(ObjectPath(type, existing), body, cancellationToken).ConfigureAwait(false);
-                    applied.TargetId = existing;
-                    applied.Outcome = ApplyOutcome.Updated;
-                    applied.Adopted = true;
-                    applied.Messages.Add("Von NetBox aus der Vorlage angelegt; die Felder wurden übernommen.");
+                    if (entry.Action == PlanAction.Create)
+                    {
+                        JsonObject body = _builder.Build(type, entry.Source, name => !entry.Deferred.Contains(name));
+                        if (CreatedWithParent(entry) && await FindComponentAsync(type, body).ConfigureAwait(false) is { } existing)
+                        {
+                            applied.TargetId = existing;
+                            applied.Adopted = true;
+                            updates.Add(new Write(entry, applied, body, existing));
+                        }
+                        else
+                        {
+                            creates.Add(new Write(entry, applied, body, null));
+                        }
+                    }
+                    else
+                    {
+                        HashSet<string> fields = entry.Changes.Select(c => c.Field.Split('.')[0]).ToHashSet(StringComparer.Ordinal);
+                        HashSet<string> customFields = entry.Changes
+                            .Where(c => c.Field.StartsWith("custom_fields.", StringComparison.Ordinal))
+                            .Select(c => c.Field["custom_fields.".Length..])
+                            .ToHashSet(StringComparer.Ordinal);
+                        JsonObject body = _builder.Build(type, entry.Source, name => fields.Contains(name) && !entry.Deferred.Contains(name), customFields);
+                        if (body.Count == 0)
+                        {
+                            applied.Outcome = ApplyOutcome.Updated;
+                        }
+                        else
+                        {
+                            updates.Add(new Write(entry, applied, body, entry.TargetId!.Value));
+                        }
+                    }
+                }
+                catch (UnresolvedReferenceException ex)
+                {
+                    applied.Fail(ex.Message);
+                }
+                catch (NetBoxApiException ex) when (ex.StatusCode != 401)
+                {
+                    applied.Fail(ex.Message);
+                }
+            }
+
+            await WriteAsync(type, creates, string.Empty, FirstStepWritten).ConfigureAwait(false);
+            await WriteAsync(type, updates, string.Empty, FirstStepWritten).ConfigureAwait(false);
+        }
+
+        private void FirstStepWritten(Write write)
+        {
+            write.Applied.Outcome = write.Id is null ? ApplyOutcome.Created : ApplyOutcome.Updated;
+            write.Applied.Done = true;
+            if (write.Applied.Adopted)
+            {
+                write.Applied.Messages.Add("Von NetBox aus der Vorlage angelegt; die Felder wurden übernommen.");
+            }
+
+            if (write.Id is null && ComponentParents.Contains(write.Entry.Type))
+            {
+                _createdParents.Add(write.Entry);
+            }
+        }
+
+        public async Task SecondStepAsync(List<PlanEntry> batch)
+        {
+            ObjectTypeInfo type = Type(batch[0]);
+            var updates = new List<Write>();
+            foreach (PlanEntry entry in batch)
+            {
+                ApplyEntry applied = _results[entry];
+                try
+                {
+                    var deferred = entry.Deferred.ToHashSet(StringComparer.Ordinal);
+                    updates.Add(new Write(entry, applied, _builder.Build(type, entry.Source, deferred.Contains), applied.TargetId!.Value));
+                }
+                catch (UnresolvedReferenceException ex)
+                {
+                    applied.Fail(SecondStepPrefix + ex.Message);
+                    applied.SecondStepDone = true;
+                }
+            }
+
+            await WriteAsync(type, updates, SecondStepPrefix, w => w.Applied.SecondStepDone = true).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Writes the objects with one request, or one by one when there is only one or NetBox rejects the request.
+        /// Sets the IDs of created objects and calls <paramref name="written"/> for every object as soon as it is
+        /// written; marks rejected objects as failed.
+        /// </summary>
+        private async Task WriteAsync(ObjectTypeInfo type, List<Write> writes, string prefix, Action<Write> written)
+        {
+            if (writes.Count == 0)
+            {
+                return;
+            }
+
+            if (writes.Count > 1)
+            {
+                var bodies = new JsonArray();
+                foreach (Write write in writes)
+                {
+                    JsonObject body = (JsonObject)write.Body.DeepClone();
+                    if (write.Id is { } id)
+                    {
+                        body["id"] = id;
+                    }
+
+                    bodies.Add(body);
+                }
+
+                try
+                {
+                    _result.Requests++;
+                    _result.BulkRequests++;
+                    JsonElement response = writes[0].Id is null
+                        ? await _client.CreateManyAsync(type.Path, bodies, _cancellationToken).ConfigureAwait(false)
+                        : await _client.UpdateManyAsync(type.Path, bodies, _cancellationToken).ConfigureAwait(false);
+                    if (writes[0].Id is null)
+                    {
+                        if (response.ValueKind != JsonValueKind.Array || response.GetArrayLength() != writes.Count)
+                        {
+                            throw new NetBoxApiException(201, $"Die Antwort von /{type.Path} passt nicht zu den angelegten Objekten.");
+                        }
+
+                        for (int i = 0; i < writes.Count; i++)
+                        {
+                            writes[i].Applied.TargetId = IdOf(response[i], type);
+                        }
+                    }
+
+                    writes.ForEach(written);
                     return;
                 }
-
-                JsonElement created = await Client.CreateAsync(type.Path, body, cancellationToken).ConfigureAwait(false);
-                applied.TargetId = created.TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value)
-                    ? value
-                    : throw new NetBoxApiException(201, $"Die Antwort von /{type.Path} enthält keine ID.");
-                applied.Outcome = ApplyOutcome.Created;
-                if (ComponentParents.Contains(entry.Type))
+                catch (NetBoxApiException ex) when (ex.StatusCode != 401)
                 {
-                    _createdParents.Add(entry);
+                    // NetBox writes a bulk request in one transaction: nothing was written. One by one finds the rejected objects.
+                    _result.Fallbacks++;
                 }
             }
-            else
+
+            foreach (Write write in writes)
             {
-                HashSet<string> fields = entry.Changes.Select(c => c.Field.Split('.')[0]).ToHashSet(StringComparer.Ordinal);
-                HashSet<string> customFields = entry.Changes
-                    .Where(c => c.Field.StartsWith("custom_fields.", StringComparison.Ordinal))
-                    .Select(c => c.Field["custom_fields.".Length..])
-                    .ToHashSet(StringComparer.Ordinal);
-                JsonObject body = _builder.Build(type, entry.Source, name => fields.Contains(name) && !entry.Deferred.Contains(name), customFields);
-                if (body.Count > 0)
+                _cancellationToken.ThrowIfCancellationRequested();
+                try
                 {
-                    await Client.UpdateAsync(ObjectPath(type, entry.TargetId!.Value), body, cancellationToken).ConfigureAwait(false);
-                }
+                    _result.Requests++;
+                    if (write.Id is { } id)
+                    {
+                        await _client.UpdateAsync(ObjectPath(type, id), write.Body, _cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        JsonElement created = await _client.CreateAsync(type.Path, write.Body, _cancellationToken).ConfigureAwait(false);
+                        write.Applied.TargetId = IdOf(created, type);
+                    }
 
-                applied.Outcome = ApplyOutcome.Updated;
+                    written(write);
+                }
+                catch (NetBoxApiException ex) when (ex.StatusCode != 401)
+                {
+                    write.Applied.Fail(prefix + ex.Message);
+                    write.Applied.Done = true;
+                    write.Applied.SecondStepDone = true;
+                }
             }
         }
 
-        public async Task SecondStepAsync(PlanEntry entry, ApplyEntry applied, CancellationToken cancellationToken)
-        {
-            ObjectTypeInfo type = Type(entry);
-            var deferred = entry.Deferred.ToHashSet(StringComparer.Ordinal);
-            JsonObject body = _builder.Build(type, entry.Source, deferred.Contains);
-            await Client.UpdateAsync(ObjectPath(type, applied.TargetId!.Value), body, cancellationToken).ConfigureAwait(false);
-        }
+        private static long IdOf(JsonElement created, ObjectTypeInfo type) =>
+            created.ValueKind == JsonValueKind.Object && created.TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value)
+                ? value
+                : throw new NetBoxApiException(201, $"Die Antwort von /{type.Path} enthält keine ID.");
 
         /// <summary>The component belongs to a device or module that this run created, so NetBox may have created it already.</summary>
         private bool CreatedWithParent(PlanEntry entry) =>
@@ -233,20 +398,47 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
                 ? _context.BySource.GetValueOrDefault(new ObjectRef(typeName, id))
                 : null;
 
-        /// <summary>The component of the same device with the same name, when the target has exactly one.</summary>
-        private async Task<long?> FindComponentAsync(ObjectTypeInfo type, JsonObject body, CancellationToken cancellationToken)
+        /// <summary>
+        /// The component of the same device with the same name, when the target has exactly one. The components of a
+        /// device are read once per type.
+        /// </summary>
+        private async Task<long?> FindComponentAsync(ObjectTypeInfo type, JsonObject body)
         {
             if (body["device"] is not JsonValue device || !device.TryGetValue(out long deviceId)
                 || body["name"] is not JsonValue nameValue || !nameValue.TryGetValue(out string? name)
-                || !type.FilterParameters.ContainsKey("device_id") || !type.FilterParameters.ContainsKey("name"))
+                || !type.FilterParameters.ContainsKey("device_id"))
             {
                 return null;
             }
 
-            string query = string.Create(CultureInfo.InvariantCulture,
-                $"{type.Path}?device_id={deviceId}&name={Uri.EscapeDataString(name)}&limit=2");
-            ListPage page = await Client.GetListPageAsync(query, cancellationToken).ConfigureAwait(false);
-            return page.Count == 1 && page.Results[0].TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value) ? value : null;
+            if (!_components.TryGetValue((type.Name, deviceId), out Dictionary<string, List<long>>? byName))
+            {
+                byName = new Dictionary<string, List<long>>(StringComparer.Ordinal);
+                const int pageSize = 1000;
+                for (int offset = 0; ; offset += pageSize)
+                {
+                    ListPage page = await _client.GetListPageAsync(
+                        string.Create(CultureInfo.InvariantCulture, $"{type.Path}?device_id={deviceId}&limit={pageSize}&offset={offset}"),
+                        _cancellationToken).ConfigureAwait(false);
+                    foreach (JsonElement component in page.Results)
+                    {
+                        if (component.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
+                            && component.TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value))
+                        {
+                            (byName.TryGetValue(n.GetString()!, out List<long>? ids) ? ids : byName[n.GetString()!] = []).Add(value);
+                        }
+                    }
+
+                    if (page.Results.Count < pageSize || offset + pageSize >= page.Count)
+                    {
+                        break;
+                    }
+                }
+
+                _components[(type.Name, deviceId)] = byName;
+            }
+
+            return byName.TryGetValue(name, out List<long>? found) && found.Count == 1 ? found[0] : null;
         }
 
         private long Resolve(JsonObject reference)
@@ -259,13 +451,12 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             }
 
             JsonObject? key = ExportKey.OfReference(reference);
-            string text = key is null ? "–" : ExportKey.Text(key);
             if (key is null)
             {
                 throw new UnresolvedReferenceException($"Verweis auf {typeName} ohne Schlüssel.");
             }
 
-            return Single(typeName, key, text);
+            return Single(typeName, key, ExportKey.Text(key));
         }
 
         private long ResolveTag(string slug) =>

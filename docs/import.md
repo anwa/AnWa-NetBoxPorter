@@ -47,17 +47,23 @@ An object also waits for the update of an object it refers to. Example: a new de
 
 ## Applying the plan
 
-The objects to create or update are written one by one in the order of the plan (one request each; bulk requests follow in version 0.6):
+The objects to create or update are written in the order of the plan:
 
 - A new object is created with all its fields except the deferred ones (`POST`). An existing object gets only its changed fields (`PATCH`); of the custom fields only the changed ones are sent, because NetBox keeps the others.
 - References become the IDs of the target: an object of the import by the ID it got or already had, any other object by its natural key as found while planning. Generic references are written as `<name>_type` and `<name>_id`, cable terminations as `{object_type, object_id}`, tags as tag IDs.
 - After all objects, the deferred fields are set (`PATCH`), for every object whose first step succeeded.
 
+### Bulk requests
+
+Consecutive objects of the plan with the same type and the same action (create or update) are written with one request, a `POST` or `PATCH` of a list, as long as none of them refers to another one in the same request and the batch size (default 50) is not reached. Updates in a list carry the `id` of each object. NetBox writes such a request in one transaction: all objects or none. When it rejects the request, nothing was written, and the objects are written one by one; only the objects that NetBox rejects then fail. The deferred fields of the second step are set the same way, per type.
+
+The result counts the write requests, the bulk requests among them and the rejected bulk requests that were repeated object by object.
+
 ### Components created from templates
 
 When NetBox creates a device or a module, it also creates the components defined in its device type or module type: console ports, console server ports, power ports, power outlets, interfaces, front ports, rear ports, device bays, module bays and inventory items. The plan cannot know them in advance and lists the components of the import as new, with a note.
 
-Before such a component of a device or module that this import created is created, the target is searched for a component of the same type with the same device and name. If there is exactly one, it is updated with all imported fields instead of being created again, and the result marks it as taken over ("Von NetBox aus der Vorlage angelegt").
+Before such a component of a device or module that this import created is created, the target is searched for a component of the same type with the same device and name; the components of a device are read once per type. If there is exactly one, it is updated with all imported fields instead of being created again, and the result marks it as taken over ("Von NetBox aus der Vorlage angelegt").
 
 ### Errors
 
@@ -65,6 +71,35 @@ Before such a component of a device or module that this import created is create
 - A lost connection or a rejected token (HTTP 401) stops the import. Whether the object of the interrupted request was written is unknown; all later objects are reported as not run.
 - Cancelling (Ctrl+C, "Abbrechen") stops before the next request.
 - A failed import can be repeated with the same files: objects already written are now found and unchanged.
+
+## Result log
+
+`--log <file>` and "Protokoll speichern …" write the result of an import as a JSON document:
+
+```json
+{
+  "format": "anwa-netboxporter-result",
+  "formatVersion": 1,
+  "tool": {"name": "AnWa NetBoxPorter", "version": "0.6.0"},
+  "target": {"profile": "lab", "netboxVersion": "4.7.7"},
+  "startedAt": "2026-12-16T10:00:00+01:00",
+  "finishedAt": "2026-12-16T10:00:04+01:00",
+  "mode": "upsert",
+  "files": [{"path": "C:\\export\\hq.yaml", "profile": "prod", "netboxVersion": "4.7.7", "exportedAt": "…", "objects": 338}],
+  "batchSize": 50,
+  "requests": {"total": 9, "bulk": 2, "fallbacks": 1},
+  "cancelled": false,
+  "abortReason": null,
+  "counts": {"created": 5, "updated": 3, "unchanged": 12, "skipped": 0, "failed": 1, "notRun": 0},
+  "warnings": [],
+  "entries": [
+    {"step": 1, "type": "dcim.interface", "sourceId": 2, "label": "hq / sw1 / eth1", "planned": "update", "outcome": "updated",
+     "targetId": 1567, "adopted": false, "changes": [{"field": "description", "old": "", "new": "Server"}], "deferred": [], "messages": []}
+  ]
+}
+```
+
+`planned` is the action of the plan (`create`, `update`, `unchanged`, `skip`, `error`), `outcome` what happened (`created`, `updated`, `unchanged`, `skipped`, `failed`, `notRun`). `adopted` marks components that NetBox had created from a template. The entries are in the order of the plan. The log contains the profile name, never the URL or the token.
 
 ## Known limits
 

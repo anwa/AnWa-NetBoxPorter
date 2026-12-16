@@ -6,6 +6,7 @@ namespace AnWa.NetBoxPorter.Tests.Support;
 internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
 {
     private readonly Dictionary<string, Func<NetBoxResponse>> _responses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<string, NetBoxResponse>> _responders = new(StringComparer.Ordinal);
 
     public Uri BaseUrl { get; } = baseUrl ?? new Uri("https://netbox.test");
 
@@ -29,6 +30,13 @@ internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
         return this;
     }
 
+    /// <summary>A response computed from the request body, for one method and path.</summary>
+    public RecordedTransport Answering(HttpMethod method, string path, Func<string, NetBoxResponse> responder)
+    {
+        _responders[$"{method} {path}"] = responder;
+        return this;
+    }
+
     public RecordedTransport WithFixture(string path, string fixture) => With(path, 200, Fixtures.Read(fixture));
 
     public RecordedTransport Throwing(string path, Exception exception)
@@ -44,6 +52,11 @@ internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
         if (jsonBody is not null)
         {
             Writes.Add($"{method} {relativePath} {jsonBody}");
+        }
+
+        if (_responders.TryGetValue($"{method} {relativePath}", out Func<string, NetBoxResponse>? responder))
+        {
+            return Task.FromResult(responder(jsonBody ?? string.Empty));
         }
 
         return Task.FromResult(_responses.TryGetValue($"{method} {relativePath}", out Func<NetBoxResponse>? response)

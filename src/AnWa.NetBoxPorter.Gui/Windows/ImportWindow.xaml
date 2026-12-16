@@ -15,6 +15,9 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" Visibility="Collapsed" />
+                    <Button x:Name="SaveLogButton" Content="Protokoll speichern …" Click="OnSaveLogClick" Visibility="Collapsed"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"
+                            ToolTip="Das Ergebnis jedes Objekts als JSON-Datei speichern" />
                     <Button Content="Schließen" Click="OnCloseClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
                     <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" Margin="0,0,8,0" />
