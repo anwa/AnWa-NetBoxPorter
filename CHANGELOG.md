@@ -2,6 +2,19 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-16
+
+### Added
+
+- `netbox-porter import --apply` carries out the import plan: objects are created and updated in the order of the plan, deferred fields are set in a second step, references become the IDs of the target. It asks for confirmation unless `--yes` is given; a plan with errors is only applied with `--skip-errors`. Exit code 5 when objects failed or the import did not finish.
+- Components that NetBox creates from the templates of a new device or module are updated with the imported fields instead of being created twice.
+- A rejected object fails only itself and the objects that depend on it; a lost connection or a rejected token stops the import; Ctrl+C stops before the next request. The result lists every object with its outcome and target ID, `--json` includes it.
+- "Übernehmen" in the import window of the Windows application, with confirmation, progress, cancellation and the result per object.
+
+### Changed
+
+- The button in the main window is now called "Importieren …".
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

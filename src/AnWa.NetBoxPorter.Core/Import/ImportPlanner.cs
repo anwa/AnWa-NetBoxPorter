@@ -166,6 +166,16 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
             order[i].Step = i + 1;
         }
 
+        foreach (PlanEntry entry in order.Where(e => e.Action == PlanAction.Create && ImportApplier.AutoCreatedComponentTypes.Contains(e.Type)))
+        {
+            if (uses[entry].FirstOrDefault(u => u.Field is "device" or "module" && u.Internal is { Action: PlanAction.Create }) is { } parent)
+            {
+                entry.Messages.Add($"Wenn NetBox es beim Anlegen von {parent.Type} „{parent.Internal!.Label}“ aus der Vorlage anlegt, werden nur seine Felder übernommen.");
+            }
+        }
+
+        plan.Context = new PlanContext(index, bySource, tags);
+
         plan.Entries.AddRange(order);
         plan.Entries.AddRange(entries.Where(e => e.Step == 0)
             .OrderBy(e => e.Type, StringComparer.Ordinal)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -74,7 +75,38 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
         return new ListPage(count, results.EnumerateArray().Select(r => r.Clone()).ToList());
     }
 
+    /// <summary>Creates an object with POST to its list path, for example <c>api/dcim/sites/</c>; returns the created object.</summary>
+    public Task<JsonElement> CreateAsync(string listPath, JsonNode body, CancellationToken cancellationToken = default) =>
+        SendJsonAsync(HttpMethod.Post, listPath, body, cancellationToken);
+
+    /// <summary>Changes the given fields of an object with PATCH to its path, for example <c>api/dcim/sites/4/</c>.</summary>
+    public Task<JsonElement> UpdateAsync(string objectPath, JsonNode body, CancellationToken cancellationToken = default) =>
+        SendJsonAsync(HttpMethod.Patch, objectPath, body, cancellationToken);
+
     public void Dispose() => transport.Dispose();
+
+    /// <summary>A write request. The body is never logged: it is user data and can be large.</summary>
+    private async Task<JsonElement> SendJsonAsync(HttpMethod method, string path, JsonNode body, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var watch = Stopwatch.StartNew();
+        NetBoxResponse response = await transport.SendAsync(method, path, body.ToJsonString(), cancellationToken).ConfigureAwait(false);
+        _logger.LogDebug("{Method} {Path} -> {StatusCode} in {ElapsedMs} ms", method, path, response.StatusCode, watch.ElapsedMilliseconds);
+        if (!response.IsSuccess)
+        {
+            throw CreateError(path, response);
+        }
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(response.Body);
+            return document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            throw new NetBoxApiException(response.StatusCode, $"Die Antwort von /{path} ist kein JSON.");
+        }
+    }
 
     /// <summary>GET with logging; a non-success status becomes a <see cref="NetBoxApiException"/>.</summary>
     internal async Task<NetBoxResponse> GetAsync(string path, TimeSpan? timeout, CancellationToken cancellationToken)

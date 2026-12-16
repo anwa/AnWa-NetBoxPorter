@@ -1,6 +1,6 @@
 # Import
 
-This document describes how NetBoxPorter plans an import. Version 0.4 builds the plan only; applying it (`--apply`) follows in version 0.5.
+This document describes how NetBoxPorter plans an import and how it applies the plan (`--apply`, "Übernehmen").
 
 ## Input
 
@@ -45,7 +45,28 @@ A cycle is broken by leaving one reference field out when the object is created 
 
 An object also waits for the update of an object it refers to. Example: a new device whose primary IP is an existing address that the import moves to one of the device's new interfaces. The device is created first without `primary_ip4`, then its interfaces, then the address is updated, and `primary_ip4` is set in the second step.
 
+## Applying the plan
+
+The objects to create or update are written one by one in the order of the plan (one request each; bulk requests follow in version 0.6):
+
+- A new object is created with all its fields except the deferred ones (`POST`). An existing object gets only its changed fields (`PATCH`); of the custom fields only the changed ones are sent, because NetBox keeps the others.
+- References become the IDs of the target: an object of the import by the ID it got or already had, any other object by its natural key as found while planning. Generic references are written as `<name>_type` and `<name>_id`, cable terminations as `{object_type, object_id}`, tags as tag IDs.
+- After all objects, the deferred fields are set (`PATCH`), for every object whose first step succeeded.
+
+### Components created from templates
+
+When NetBox creates a device or a module, it also creates the components defined in its device type or module type: console ports, console server ports, power ports, power outlets, interfaces, front ports, rear ports, device bays, module bays and inventory items. The plan cannot know them in advance and lists the components of the import as new, with a note.
+
+Before such a component of a device or module that this import created is created, the target is searched for a component of the same type with the same device and name. If there is exactly one, it is updated with all imported fields instead of being created again, and the result marks it as taken over ("Von NetBox aus der Vorlage angelegt").
+
+### Errors
+
+- When NetBox rejects a request (validation error, missing permission), the object fails with NetBox's message. Objects that refer to it and are not yet written fail with "Hängt von … ab"; the import continues with all other objects. A deferred field that cannot be set marks the object as failed although it exists.
+- A lost connection or a rejected token (HTTP 401) stops the import. Whether the object of the interrupted request was written is unknown; all later objects are reported as not run.
+- Cancelling (Ctrl+C, "Abbrechen") stops before the next request.
+- A failed import can be repeated with the same files: objects already written are now found and unchanged.
+
 ## Known limits
 
-- Components that NetBox creates automatically from a device type (interfaces, ports, bays) are planned as new objects. Matching them with the created components is part of version 0.5.
-- The plan is computed from the state of the target when it is made. Changes in the target between plan and apply are not seen.
+- The plan is computed from the state of the target when it is made, and applied right after it. Changes in the target in between are not seen.
+- Choice values and required fields are checked by NetBox when the object is written, not by the plan.

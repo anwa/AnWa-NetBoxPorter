@@ -11,11 +11,21 @@ internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
 
     public List<string> Requests { get; } = [];
 
+    /// <summary>Bodies of write requests as "METHOD path body".</summary>
+    public List<string> Writes { get; } = [];
+
     public bool Disposed { get; private set; }
 
     public RecordedTransport With(string path, int statusCode, string body)
     {
         _responses[path] = () => new NetBoxResponse(statusCode, body);
+        return this;
+    }
+
+    /// <summary>A response for one method only, for example POST to a list path; it takes precedence over <see cref="With(string, int, string)"/>.</summary>
+    public RecordedTransport With(HttpMethod method, string path, int statusCode, string body)
+    {
+        _responses[$"{method} {path}"] = () => new NetBoxResponse(statusCode, body);
         return this;
     }
 
@@ -31,7 +41,13 @@ internal sealed class RecordedTransport(Uri? baseUrl = null) : INetBoxTransport
         TimeSpan? timeout = null)
     {
         Requests.Add($"{method} {relativePath}");
-        return Task.FromResult(_responses.TryGetValue(relativePath, out Func<NetBoxResponse>? response)
+        if (jsonBody is not null)
+        {
+            Writes.Add($"{method} {relativePath} {jsonBody}");
+        }
+
+        return Task.FromResult(_responses.TryGetValue($"{method} {relativePath}", out Func<NetBoxResponse>? response)
+            || _responses.TryGetValue(relativePath, out response)
             ? response()
             : new NetBoxResponse(404, """{"detail":"Not found."}"""));
     }

@@ -297,6 +297,75 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportApplyWithoutYesIsRefusedInScripts()
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+
+        var (exitCode, _, error) = await Run("import", "-p", "lab", "-i", ImportFile("{}"), "--apply");
+
+        Assert.Equal(ExitCodes.InvalidUsage, exitCode);
+        Assert.Contains("--yes", error, StringComparison.Ordinal);
+        Assert.Empty(_transport.Writes);
+    }
+
+    [Fact]
+    public async Task ImportApplyWritesThePlan()
+    {
+        AddLabProfile();
+        _transport = SchemaServer()
+            .With(ImportPlannerTests.Lookup("extras.tags", "slug", "core"), 200,
+                """{"count": 1, "results": [{"id": 1, "name": "Core", "slug": "core", "color": "ff0000"}]}""")
+            .With(HttpMethod.Patch, "api/extras/tags/1/", 200, """{"id": 1}""");
+        string file = ImportFile("""{"extras.tag": [{"$id": 7, "name": "Core", "slug": "core", "color": "00ff00"}]}""");
+
+        var (exitCode, output, _) = await Run("import", "-p", "lab", "-i", file, "--apply", "--yes", "--json");
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        Assert.Equal(["""PATCH api/extras/tags/1/ {"color":"00ff00"}"""], _transport.Writes);
+        using JsonDocument json = JsonDocument.Parse(output);
+        Assert.True(json.RootElement.GetProperty("applied").GetBoolean());
+        JsonElement result = json.RootElement.GetProperty("result");
+        Assert.Equal(1, result.GetProperty("counts").GetProperty("updated").GetInt32());
+        Assert.Equal("updated", result.GetProperty("entries")[0].GetProperty("outcome").GetString());
+    }
+
+    [Fact]
+    public async Task ImportApplyFailuresHaveTheirExitCode()
+    {
+        AddLabProfile();
+        _transport = SchemaServer()
+            .With(ImportPlannerTests.Lookup("extras.tags", "slug", "core"), 200, """{"count": 0, "results": []}""")
+            .With(HttpMethod.Post, "api/extras/tags/", 403, """{"detail": "You do not have permission to perform this action."}""");
+        string file = ImportFile("""{"extras.tag": [{"$id": 7, "name": "Core", "slug": "core", "color": "00ff00"}]}""");
+
+        var (exitCode, output, _) = await Run("import", "-p", "lab", "-i", file, "--apply", "--yes");
+
+        Assert.Equal(ExitCodes.ApplyFailed, exitCode);
+        Assert.Contains("permission", output, StringComparison.Ordinal);
+        Assert.Contains("0 angelegt, 0 geändert, 1 fehlgeschlagen", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImportApplyRefusesAPlanWithErrors()
+    {
+        AddLabProfile();
+        _transport = SchemaServer()
+            .With(ImportPlannerTests.Lookup("dcim.regions", "slug", "asia"), 200, """{"count": 0, "results": []}""")
+            .With(ImportPlannerTests.Lookup("dcim.sites", "slug", "hq"), 200, """{"count": 0, "results": []}""");
+        string file = ImportFile("""
+            {"dcim.site": [{"$id": 4, "name": "HQ", "slug": "hq", "status": "active",
+                            "region": {"$ref": "dcim.region", "$id": 9, "$display": "Asia", "parent": null, "slug": "asia"}}]}
+            """);
+
+        var (exitCode, _, error) = await Run("import", "-p", "lab", "-i", file, "--apply", "--yes");
+
+        Assert.Equal(ExitCodes.PlanHasErrors, exitCode);
+        Assert.Contains("--skip-errors", error, StringComparison.Ordinal);
+        Assert.Empty(_transport.Writes);
+    }
+
+    [Fact]
     public async Task ImportRefusesAnUnknownMode()
     {
         AddLabProfile();
