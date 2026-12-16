@@ -1,7 +1,7 @@
 <Project>
   <!-- Single version source of the application (x.y.z, without "v"). -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <!-- Core, CLI and tests target .NET 10 (LTS); the WPF GUI sets net11.0-windows itself, because the AnWa-Soft

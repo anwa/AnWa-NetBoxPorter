@@ -46,7 +46,7 @@ User decisions of 2026-12-16; change them only with the user.
 - Profiles live in `%APPDATA%\AnWa\NetBoxPorter\settings.json` (`Environment.SpecialFolder.ApplicationData`), written atomically. A profile has a unique name, base URL, encrypted token, token format, optional "do not verify TLS", optional private CA certificate and optional timeout.
 - The token format is detected from the value: `nbt_` prefix means v2 (`Authorization: Bearer`), otherwise legacy (`Authorization: Token`).
 - A token never appears in logs, export files, exception messages, `ToString()` or command output. `ApiToken` holds the plain text only in memory; `ConnectionProfile` holds only the encrypted value.
-- On the development machine `Environment.GetFolderPath` ignores the `APPDATA` variable: manual CLI checks write to the real settings file. Remove test profiles afterwards with `profile remove`.
+- `Environment.GetFolderPath` ignores the `APPDATA` variable. In the Claude desktop app the agent's own shell sees an app-private copy of `%APPDATA%` and `%LOCALAPPDATA%`; only the user's terminal tabs see the real settings file with the user's profiles. Commands that need a real profile (manual CLI checks, integration tests, GUI checks) run in a terminal tab. Remove test profiles afterwards with `profile remove`.
 
 ## Version
 

@@ -1,7 +1,9 @@
 using System.Text.Json;
 
 using AnWa.NetBoxPorter.Cli;
+using AnWa.NetBoxPorter.Core.Export;
 using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Core.Schema;
 using AnWa.NetBoxPorter.Tests.Support;
 
 namespace AnWa.NetBoxPorter.Tests;
@@ -20,7 +22,8 @@ public sealed class CliTests : IDisposable
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var host = new CliHost(_store, _ => new RecordedClientFactory(_transport), output, error, new StringReader(stdin), isInteractive: false);
+        var host = new CliHost(_store, _ => new RecordedClientFactory(_transport), output, error, new StringReader(stdin), isInteractive: false,
+            new SchemaCache(_temp.File("schema-cache")));
         int exitCode = await CliApp.RunAsync(args, host);
         return (exitCode, output.ToString(), error.ToString());
     }
@@ -166,5 +169,101 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.ConnectionFailed, exitCode);
         Assert.Contains("Invalid v2 token", output + error, StringComparison.Ordinal);
+    }
+
+    private void AddLabProfile() =>
+        _store.Add(new ProfileDraft("lab", "https://netbox.test"), TestTokens.V2);
+
+    private RecordedTransport SchemaServer() => new RecordedTransport()
+        .WithFixture("api/status/", "status-4.7.json")
+        .WithFixture("api/schema/?format=json", SchemaFixture.File);
+
+    private static string SitesQuery() =>
+        Exporter.BuildQuery(SchemaFixture.Catalog.Find("dcim.sites")!, new ExportRequest(["dcim.sites"], [ExportFilter.Parse("status=active")]), 0);
+
+    [Fact]
+    public async Task EndpointsListsTheCatalogAsJson()
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+
+        var (exitCode, output, _) = await Run("endpoints", "--profile", "lab", "--app", "dcim", "--json");
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        using JsonDocument json = JsonDocument.Parse(output);
+        string[] endpoints = json.RootElement.GetProperty("endpoints").EnumerateArray().Select(e => e.GetProperty("endpoint").GetString()!).ToArray();
+        Assert.Contains("dcim.sites", endpoints);
+        Assert.DoesNotContain("ipam.vrfs", endpoints);
+        Assert.False(json.RootElement.GetProperty("schemaFromCache").GetBoolean());
+    }
+
+    [Fact]
+    public async Task EndpointsWithUnknownAppIsAUsageError()
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+
+        var (exitCode, _, error) = await Run("endpoints", "--profile", "lab", "--app", "nothing");
+
+        Assert.Equal(ExitCodes.InvalidUsage, exitCode);
+        Assert.Contains("nothing", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExportWritesTheSelectedObjects()
+    {
+        AddLabProfile();
+        _transport = SchemaServer().With(SitesQuery(), 200,
+            """{"count": 1, "results": [{"id": 4, "url": "https://netbox.test/api/dcim/sites/4/", "name": "HQ", "slug": "hq", "status": {"value": "active", "label": "Active"}, "tags": []}]}""");
+        string file = _temp.File("sites.yaml");
+
+        var (exitCode, output, error) = await Run("export", "-p", "lab", "-s", "dcim.sites", "-f", "status=active", "-o", file, "--json");
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        Assert.Empty(error);
+        using JsonDocument json = JsonDocument.Parse(output);
+        Assert.Equal(1, json.RootElement.GetProperty("total").GetInt32());
+        Assert.Equal("yaml", json.RootElement.GetProperty("format").GetString());
+        ExportDocument document = ExportFileWriter.Read(file);
+        Assert.Equal("hq", document.Objects["dcim.site"][0]["slug"]!.GetValue<string>());
+        Assert.Equal(["status=active"], document.Header.Filters);
+        Assert.DoesNotContain(TestTokens.V2, File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--select", "dcim.nothing")]
+    [InlineData("--filter", "nothing=1")]
+    [InlineData("--filter", "no-equals-sign")]
+    [InlineData("--format", "json")]
+    public async Task ExportRefusesInvalidInputWithUsageError(string option, string value)
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+        string file = _temp.File("out.yaml");
+        List<string> args = ["export", "-p", "lab", "-o", file];
+        if (option != "--select")
+        {
+            args.AddRange(["-s", "dcim.sites"]);
+        }
+
+        args.AddRange([option, value]);
+
+        var (exitCode, _, error) = await Run([.. args]);
+
+        Assert.Equal(ExitCodes.InvalidUsage, exitCode);
+        Assert.NotEmpty(error);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task ExportWithUnreachableServerIsAConnectionError()
+    {
+        AddLabProfile();
+        _transport = new RecordedTransport().Throwing("api/status/", new AnWa.NetBoxPorter.Core.Api.NetBoxConnectionException("Keine Verbindung."));
+
+        var (exitCode, _, error) = await Run("export", "-p", "lab", "-s", "dcim", "-o", _temp.File("x.json"));
+
+        Assert.Equal(ExitCodes.ConnectionFailed, exitCode);
+        Assert.Contains("Keine Verbindung", error, StringComparison.Ordinal);
     }
 }

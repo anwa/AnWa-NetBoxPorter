@@ -1,0 +1,51 @@
+using AnWa.NetBoxPorter.Core.Api;
+using AnWa.NetBoxPorter.Core.Export;
+using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Core.Schema;
+using AnWa.NetBoxPorter.Tests.Support;
+
+namespace AnWa.NetBoxPorter.Tests;
+
+/// <summary>
+/// Tests against a real NetBox instance. They run only when <c>NETBOXPORTER_IT_PROFILE</c> names a profile of the
+/// user's settings file; otherwise they are skipped. They only read from the instance.
+/// </summary>
+public sealed class IntegrationTests : IDisposable
+{
+    private const string Variable = "NETBOXPORTER_IT_PROFILE";
+    private readonly TempDirectory _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    private static (ProfileStore Store, ConnectionProfile Profile) Profile()
+    {
+        string? name = Environment.GetEnvironmentVariable(Variable);
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(name), $"{Variable} is not set.");
+        ProfileStore store = ProfileStore.CreateDefault();
+        return (store, store.Get(name!));
+    }
+
+    [Fact]
+    public async Task LoadsTheSchemaAndExportsSitesAndTags()
+    {
+        (ProfileStore store, ConnectionProfile profile) = Profile();
+        using NetBoxClient client = new NetBoxClientFactory(store).Create(profile);
+        var cache = new SchemaCache(_temp.File("cache"));
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+
+        SchemaLoadResult loaded = await cache.LoadAsync(client, refresh: false, cancellation);
+        ExportDocument document = await new Exporter(client, loaded.Catalog).ExportAsync(
+            new ExportRequest(["dcim.sites", "extras.tags"], [], PageSize: 2), profile.Name, "test", cancellationToken: cancellation);
+        string file = _temp.File("export.yaml");
+        ExportFileWriter.Write(document, file, ExportFormat.Yaml);
+        ExportDocument read = ExportFileWriter.Read(file);
+
+        Assert.Contains(loaded.Catalog.Types, t => t.Endpoint == "dcim.devices");
+        Assert.DoesNotContain(loaded.Catalog.Types, t => t.Endpoint == "users.tokens");
+        Assert.Equal(document.ObjectCount, read.ObjectCount);
+        Assert.All(read.Objects["dcim.site"], site => Assert.NotNull(site["slug"]));
+        string text = await File.ReadAllTextAsync(file, cancellation);
+        Assert.DoesNotContain("/api/", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(store.UnprotectToken(profile).Value, text, StringComparison.Ordinal);
+    }
+}

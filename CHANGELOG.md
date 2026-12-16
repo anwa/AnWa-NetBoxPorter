@@ -2,6 +2,21 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- Schema catalog read from the OpenAPI schema of each instance: exportable endpoints, writable fields, references, generic references, choices, tags, custom fields and filter parameters. The schema is cached per NetBox version and plugin list in `%LOCALAPPDATA%\AnWa\NetBoxPorter\schema-cache`.
+- CLI commands `schema` (save the OpenAPI schema), `endpoints` (list exportable endpoints) and `export` (apps, endpoints or types; NetBox filters for all or one endpoint; JSON or YAML; one file or one file per type; paging).
+- Export file format version 1, described in `docs/file-format.md`: header without URL or token, writable fields only, references as `$ref`/`$id`/`$display` with the slug, generic references and cable terminations as references, tags as slugs, choices as values.
+- Export window in the Windows application with endpoint tree, filters, format and target, progress and cancellation.
+- Integration test against a real instance, enabled by `NETBOXPORTER_IT_PROFILE`.
+
+### Changed
+
+- Error messages for HTTP 400 include the validation messages of NetBox.
+- Requests have a timeout per request; the schema download allows up to three minutes.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

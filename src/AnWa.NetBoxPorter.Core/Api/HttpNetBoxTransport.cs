@@ -33,7 +33,8 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
         {
             // The base address ends with "/" so that relative paths are appended below a path prefix.
             BaseAddress = new Uri(profile.BaseUrl.ToString().TrimEnd('/') + "/"),
-            Timeout = _timeout,
+            // The timeout is applied per request (see SendAsync), so that single requests can have a longer one.
+            Timeout = Timeout.InfiniteTimeSpan,
         };
         _client.DefaultRequestHeaders.Authorization = token.ToAuthorizationHeader();
         _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -42,8 +43,13 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
 
     public Uri BaseUrl { get; }
 
-    public async Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken)
+    public async Task<NetBoxResponse> SendAsync(HttpMethod method, string relativePath, string? jsonBody, CancellationToken cancellationToken,
+        TimeSpan? timeout = null)
     {
+        TimeSpan limit = timeout ?? _timeout;
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(limit);
+
         using var request = new HttpRequestMessage(method, relativePath.TrimStart('/'));
         if (jsonBody is not null)
         {
@@ -52,14 +58,14 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
 
         try
         {
-            using HttpResponseMessage response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            using HttpResponseMessage response = await _client.SendAsync(request, timeoutSource.Token).ConfigureAwait(false);
+            string body = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
             return new NetBoxResponse((int)response.StatusCode, body);
         }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new NetBoxConnectionException(
-                $"{BaseUrl.Host} hat nicht innerhalb von {_timeout.TotalSeconds:0} Sekunden geantwortet.", ex);
+                $"{BaseUrl.Host} hat nicht innerhalb von {limit.TotalSeconds:0} Sekunden geantwortet.", ex);
         }
         catch (HttpRequestException ex)
         {

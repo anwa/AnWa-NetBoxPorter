@@ -1,0 +1,146 @@
+<aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.ExportWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                 xmlns:aw="https://anwa-soft.de/design/wpf"
+                 xmlns:local="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 Style="{StaticResource AppWindow}"
+                 WindowStartupLocation="CenterOwner"
+                 Width="1000"
+                 Height="680"
+                 MinWidth="760"
+                 MinHeight="480">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource AnWaSoft.DialogButtonBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" Visibility="Collapsed" />
+                    <Button Content="Schließen" Click="OnCloseClick"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
+                    <Button x:Name="ExportButton" Content="Exportieren" Click="OnExportClick" MinWidth="120" IsDefault="True" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ProgressBar x:Name="Progress" Width="160" Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ProgressText" Style="{StaticResource AnWaSoft.Text.Muted}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Background="{DynamicResource AnWaSoft.Brush.PanelBackground}">
+            <Grid Margin="{StaticResource AnWaSoft.Padding.Page}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="400" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Endpoints -->
+                <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Endpunkte" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <TextBlock x:Name="CatalogInfo" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="ReloadButton" Content="Schema neu laden" Click="OnReloadClick"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
+                            <Button x:Name="ClearButton" Content="Auswahl leeren" Click="OnClearClick"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
+                        </StackPanel>
+                        <Grid>
+                            <TreeView x:Name="EndpointTree" AutomationProperties.Name="Endpunkte">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate DataType="{x:Type local:EndpointNode}" ItemsSource="{Binding Children}">
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False"
+                                                  AutomationProperties.Name="{Binding Label}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Label}" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource AnWaSoft.Text.Muted}" Margin="8,0,0,0" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                            <ProgressBar x:Name="LoadProgress" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,8,0,0" Visibility="Collapsed" />
+                        </Grid>
+                    </DockPanel>
+                </materialDesign:Card>
+
+                <!-- Filter, format, target and result -->
+                <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="Export" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+
+                            <TextBlock Text="Filter" Style="{StaticResource AnWaSoft.Text.SectionLabel}" Margin="0,12,0,0" />
+                            <TextBox x:Name="FilterBox"
+                                     AcceptsReturn="True"
+                                     TextWrapping="NoWrap"
+                                     MinLines="3"
+                                     MaxLines="8"
+                                     VerticalScrollBarVisibility="Auto"
+                                     materialDesign:HintAssist.Hint="Ein Filter je Zeile"
+                                     Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                                     FontFamily="Consolas"
+                                     Margin="0,8,0,4"
+                                     AutomationProperties.Name="Filter" />
+                            <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,24"
+                                       Text="name=wert gilt für alle ausgewählten Endpunkte, die den Filter kennen; endpunkt:name=wert nur für einen. Beispiele: site=hq, tag=core, dcim.devices:status=active" />
+
+                            <TextBlock Text="Format und Ziel" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                                <RadioButton x:Name="YamlRadio" Content="YAML" IsChecked="True" GroupName="Format" Margin="0,0,16,0" Checked="OnFormatChanged" />
+                                <RadioButton x:Name="JsonRadio" Content="JSON" GroupName="Format" Margin="0,0,32,0" Checked="OnFormatChanged" />
+                                <RadioButton x:Name="FileRadio" Content="Eine Datei" IsChecked="True" GroupName="Target" Margin="0,0,16,0" Checked="OnTargetKindChanged" />
+                                <RadioButton x:Name="FolderRadio" Content="Ordner, eine Datei je Typ" GroupName="Target" Checked="OnTargetKindChanged" />
+                            </StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right"
+                                        Style="{StaticResource MaterialDesignIconButton}"
+                                        Click="OnBrowseClick"
+                                        ToolTip="Ziel auswählen"
+                                        AutomationProperties.Name="Ziel auswählen">
+                                    <materialDesign:PackIcon Kind="FolderOpen" Width="22" Height="22" />
+                                </Button>
+                                <TextBox x:Name="TargetBox"
+                                         materialDesign:HintAssist.Hint="Zieldatei"
+                                         Style="{StaticResource MaterialDesignFloatingHintTextBox}" />
+                            </DockPanel>
+
+                            <Border x:Name="ResultBanner" Style="{StaticResource AnWaSoft.StatusBanner}" Visibility="Collapsed" Margin="0,12,0,0">
+                                <DockPanel>
+                                    <materialDesign:PackIcon x:Name="ResultIcon" DockPanel.Dock="Left" Style="{StaticResource AnWaSoft.StatusIcon}"
+                                                             Margin="0,1,12,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock x:Name="ResultTitle" Style="{StaticResource AnWaSoft.Text.Value}" />
+                                        <TextBlock x:Name="ResultMessage" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <ItemsControl x:Name="WarningList" Margin="0,12,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <materialDesign:PackIcon DockPanel.Dock="Left" Style="{StaticResource AnWaSoft.StatusIcon}"
+                                                                     aw:StatusAssist.Kind="Warning" Margin="0,1,8,0" VerticalAlignment="Top" />
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock x:Name="SummaryLabel" Text="Exportierte Objekte" Style="{StaticResource AnWaSoft.Text.SectionLabel}"
+                                       Margin="0,12,0,0" Visibility="Collapsed" />
+                            <Grid x:Name="SummaryGrid" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </materialDesign:Card>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</aw:ChromeWindow>

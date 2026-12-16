@@ -11,6 +11,9 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
 {
     private const int MaxDetailLength = 300;
 
+    /// <summary>NetBox generates the OpenAPI schema on request, which takes a while on large instances.</summary>
+    internal static readonly TimeSpan SchemaTimeout = TimeSpan.FromMinutes(3);
+
     private readonly ILogger _logger = logger ?? NullLogger<NetBoxClient>.Instance;
 
     public Uri BaseUrl => transport.BaseUrl;
@@ -50,18 +53,41 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
             Names(root, "permissions"));
     }
 
+    /// <summary>Reads the OpenAPI schema of the instance (<c>/api/schema/?format=json</c>) as JSON text.</summary>
+    public async Task<string> GetSchemaJsonAsync(CancellationToken cancellationToken = default)
+    {
+        NetBoxResponse response = await GetAsync("api/schema/?format=json", SchemaTimeout, cancellationToken).ConfigureAwait(false);
+        return response.Body;
+    }
+
+    /// <summary>Reads one page of a list endpoint, for example <c>api/dcim/sites/?limit=500&amp;offset=0</c>.</summary>
+    public async Task<ListPage> GetListPageAsync(string pathAndQuery, CancellationToken cancellationToken = default)
+    {
+        using JsonDocument document = await GetJsonAsync(pathAndQuery, cancellationToken).ConfigureAwait(false);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out JsonElement results) || results.ValueKind != JsonValueKind.Array)
+        {
+            throw new NetBoxApiException(200, $"Die Antwort von /{pathAndQuery} ist keine Ergebnisliste.");
+        }
+
+        int count = root.TryGetProperty("count", out JsonElement c) && c.TryGetInt32(out int total) ? total : results.GetArrayLength();
+        return new ListPage(count, results.EnumerateArray().Select(r => r.Clone()).ToList());
+    }
+
     public void Dispose() => transport.Dispose();
+
+    /// <summary>GET with logging; a non-success status becomes a <see cref="NetBoxApiException"/>.</summary>
+    internal async Task<NetBoxResponse> GetAsync(string path, TimeSpan? timeout, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        NetBoxResponse response = await transport.SendAsync(HttpMethod.Get, path, null, cancellationToken, timeout).ConfigureAwait(false);
+        _logger.LogDebug("GET {Path} -> {StatusCode} in {ElapsedMs} ms", path, response.StatusCode, watch.ElapsedMilliseconds);
+        return response.IsSuccess ? response : throw CreateError(path, response);
+    }
 
     private async Task<JsonDocument> GetJsonAsync(string path, CancellationToken cancellationToken)
     {
-        var watch = Stopwatch.StartNew();
-        NetBoxResponse response = await transport.SendAsync(HttpMethod.Get, path, null, cancellationToken).ConfigureAwait(false);
-        _logger.LogDebug("GET {Path} -> {StatusCode} in {ElapsedMs} ms", path, response.StatusCode, watch.ElapsedMilliseconds);
-
-        if (!response.IsSuccess)
-        {
-            throw CreateError(path, response);
-        }
+        NetBoxResponse response = await GetAsync(path, null, cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -84,7 +110,7 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
             using JsonDocument document = JsonDocument.Parse(response.Body);
             if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
-                detail = String(document.RootElement, "detail");
+                detail = String(document.RootElement, "detail") ?? FieldErrors(document.RootElement);
             }
         }
         catch (JsonException)
@@ -108,6 +134,28 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
 
         string message = $"/{path}: HTTP {response.StatusCode} – {reason}" + (detail is null ? "." : $": {detail}");
         return new NetBoxApiException(response.StatusCode, message);
+    }
+
+    /// <summary>Validation errors as NetBox returns them for 400: <c>{"field": ["message", …], …}</c>.</summary>
+    private static string? FieldErrors(JsonElement root)
+    {
+        var parts = new List<string>();
+        foreach (JsonProperty property in root.EnumerateObject())
+        {
+            IEnumerable<string> messages = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => [property.Value.GetString()!],
+                JsonValueKind.Array => property.Value.EnumerateArray().Where(m => m.ValueKind == JsonValueKind.String).Select(m => m.GetString()!),
+                _ => [],
+            };
+            string text = string.Join(" ", messages);
+            if (text.Length > 0)
+            {
+                parts.Add($"{property.Name}: {text}");
+            }
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts);
     }
 
     private static string? String(JsonElement element, string name) =>

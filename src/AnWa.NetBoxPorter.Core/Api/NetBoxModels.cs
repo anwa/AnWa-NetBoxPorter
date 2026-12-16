@@ -26,3 +26,8 @@ public sealed record NetBoxUser(
     string Username,
     IReadOnlyList<string> Groups,
     IReadOnlyList<string> Permissions);
+
+/// <summary>One page of a list endpoint.</summary>
+/// <param name="Count">Total number of objects that match the query.</param>
+/// <param name="Results">The objects of this page.</param>
+public sealed record ListPage(int Count, IReadOnlyList<System.Text.Json.JsonElement> Results);

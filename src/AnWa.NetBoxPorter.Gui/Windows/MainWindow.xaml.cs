@@ -3,7 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 
 using AnWa.NetBoxPorter.Core;
+using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Core.Schema;
 using AnWa.NetBoxPorter.Core.Security;
 
 using AnWaSoft.Design.Wpf.Controls;
@@ -20,13 +22,17 @@ public partial class MainWindow : ChromeWindow
 {
     private readonly ProfileStore _store;
     private readonly ConnectionTester _tester;
+    private readonly INetBoxClientFactory _clientFactory;
+    private readonly SchemaCache _schemaCache;
     private readonly ILogger<MainWindow> _logger;
     private CancellationTokenSource? _testCancellation;
 
-    public MainWindow(ProfileStore store, ConnectionTester tester, ILogger<MainWindow> logger)
+    public MainWindow(ProfileStore store, ConnectionTester tester, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger<MainWindow> logger)
     {
         _store = store;
         _tester = tester;
+        _clientFactory = clientFactory;
+        _schemaCache = schemaCache;
         _logger = logger;
         InitializeComponent();
         Subtitle = AppVersion.Current;
@@ -63,6 +69,7 @@ public partial class MainWindow : ChromeWindow
         EditButton.IsEnabled = hasProfile;
         RemoveButton.IsEnabled = hasProfile;
         TestButton.IsEnabled = hasProfile && _testCancellation is null;
+        ExportButton.IsEnabled = hasProfile && _testCancellation is null;
 
         ProfileLabel.Visibility = hasProfile ? Visibility.Visible : Visibility.Collapsed;
         ResultBanner.Visibility = Visibility.Collapsed;
@@ -179,9 +186,18 @@ public partial class MainWindow : ChromeWindow
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => _testCancellation?.Cancel();
 
+    private void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { } profile)
+        {
+            new ExportWindow(profile, _clientFactory, _schemaCache, _logger) { Owner = this }.Show();
+        }
+    }
+
     private void SetTesting(bool testing)
     {
         TestButton.IsEnabled = !testing && Selected is not null;
+        ExportButton.IsEnabled = !testing && Selected is not null;
         CancelButton.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
         TestProgress.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
         ProfileList.IsEnabled = !testing;
