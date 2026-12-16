@@ -2,6 +2,18 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-16
+
+### Added
+
+- Title bar of the main window: theme switch (Windows setting, light, dark; saved in `settings.json` as `theme`), manual and about.
+- Manual: German pages embedded in the application, with page list, search, links between pages and back navigation; F1 opens it. The pages are Markdown in `src/AnWa.NetBoxPorter.Gui/Manual`.
+- About window: version, runtime, operating system, program folder, settings file, schema cache, project page and license; "Kopieren" puts them on the clipboard.
+
+### Changed
+
+- The import window is laid out like the export window: "Exportdatei laden" at the top (choosing a file or folder loads it, "Laden" loads a typed path), the object types of the loaded files with their object counts on the left, and mode, plan and result on the right. Only the checked object types are planned; changing them discards the plan.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

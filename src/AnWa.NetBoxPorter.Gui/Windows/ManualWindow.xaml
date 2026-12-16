@@ -1,0 +1,63 @@
+<aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.ManualWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                 xmlns:aw="https://anwa-soft.de/design/wpf"
+                 Style="{StaticResource AppWindow}"
+                 Title="Handbuch – AnWa NetBoxPorter"
+                 Width="1100"
+                 Height="760"
+                 MinWidth="700"
+                 MinHeight="420"
+                 WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource AnWaSoft.Brush.PanelBackground}">
+        <Grid Margin="{StaticResource AnWaSoft.Padding.Page}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" MinWidth="200" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Pages and search -->
+            <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource MaterialDesignIconButton}"
+                                Width="36" Height="36" Click="OnBackClick" IsEnabled="False"
+                                ToolTip="Zurück (Alt+Links)" AutomationProperties.Name="Zurück">
+                            <materialDesign:PackIcon Kind="ArrowLeft" />
+                        </Button>
+                        <TextBox x:Name="SearchBox" Margin="6,0,0,0" TextChanged="OnSearchChanged"
+                                 materialDesign:HintAssist.Hint="Handbuch durchsuchen …"
+                                 materialDesign:TextFieldAssist.HasClearButton="True"
+                                 AutomationProperties.Name="Handbuch durchsuchen" />
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="PageList" SelectionChanged="OnPageSelected" DisplayMemberPath="Title"
+                                 AutomationProperties.Name="Seiten" />
+                        <ListBox x:Name="HitList" SelectionChanged="OnHitSelected" Visibility="Collapsed"
+                                 AutomationProperties.Name="Suchergebnisse">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Page.Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Snippet}" TextWrapping="Wrap" FontSize="12"
+                                                   Style="{StaticResource AnWaSoft.Text.Muted}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="NoHitsText" Text="Keine Seite gefunden." Style="{StaticResource AnWaSoft.Text.Muted}"
+                                   Margin="8" Visibility="Collapsed" />
+                    </Grid>
+                </DockPanel>
+            </materialDesign:Card>
+
+            <!-- Page -->
+            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch" Padding="0">
+                <FlowDocumentScrollViewer x:Name="PageView" VerticalScrollBarVisibility="Auto" IsToolBarVisible="False"
+                                          AutomationProperties.Name="Seite" />
+            </materialDesign:Card>
+        </Grid>
+    </Grid>
+</aw:ChromeWindow>

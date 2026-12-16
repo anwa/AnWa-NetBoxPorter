@@ -10,6 +10,29 @@
                  MinWidth="820"
                  MinHeight="480"
                  WindowStartupLocation="CenterScreen">
+    <!-- Theme, manual and about in the title bar -->
+    <aw:ChromeWindow.TitleBarContent>
+        <StackPanel Orientation="Horizontal">
+            <Button x:Name="ThemeButton"
+                    Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Click="OnThemeClick"
+                    AutomationProperties.Name="Design">
+                <materialDesign:PackIcon x:Name="ThemeIcon" Kind="ThemeLightDark" Width="22" Height="22" />
+            </Button>
+            <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Click="OnManualClick"
+                    ToolTip="Handbuch (F1)"
+                    AutomationProperties.Name="Handbuch">
+                <materialDesign:PackIcon Kind="BookOpenVariant" Width="22" Height="22" />
+            </Button>
+            <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Click="OnAboutClick"
+                    ToolTip="Über AnWa NetBoxPorter"
+                    AutomationProperties.Name="Info">
+                <materialDesign:PackIcon Kind="InformationOutline" Width="22" Height="22" />
+            </Button>
+        </StackPanel>
+    </aw:ChromeWindow.TitleBarContent>
     <Grid Background="{DynamicResource AnWaSoft.Brush.PanelBackground}">
         <Grid Margin="{StaticResource AnWaSoft.Padding.Page}">
             <Grid.ColumnDefinitions>

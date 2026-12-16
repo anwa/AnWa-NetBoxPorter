@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -20,8 +21,9 @@ using Microsoft.Win32;
 namespace AnWa.NetBoxPorter.Gui.Windows;
 
 /// <summary>
-/// Import into one profile (the target): source file or folder, mode, the plan as a table, and "Übernehmen" to apply
-/// it. Reading, schema loading, planning and applying run on the thread pool; results are shown on the UI thread.
+/// Import into one profile (the target): load an export file or folder, choose its object types, choose the mode, make
+/// the plan, choose its objects and "Übernehmen" to apply it. Reading, schema loading, planning and applying run on the
+/// thread pool; results are shown on the UI thread.
 /// </summary>
 public partial class ImportWindow : ChromeWindow
 {
@@ -37,6 +39,9 @@ public partial class ImportWindow : ChromeWindow
     private ImportResult? _result;
     private PlanSelection? _selection;
     private Dictionary<PlanEntry, PlanRow> _rowsByEntry = [];
+    private ImportSet? _set;
+    private string? _loadedSource;
+    private ObservableCollection<ImportTypeNode> _types = [];
 
     public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
     {
@@ -61,26 +66,26 @@ public partial class ImportWindow : ChromeWindow
             return;
         }
 
-        string source = SourceBox.Text.Trim();
-        if (source.Length == 0 || !Path.IsPathFullyQualified(source) || !(File.Exists(source) || Directory.Exists(source)))
+        if (_set is not { } loadedSet)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Quelle prüfen", "Eine vorhandene Exportdatei oder einen Ordner mit vollständigem Pfad angeben.");
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Keine Exportdatei geladen", "Zuerst oben eine Exportdatei oder einen Ordner laden.");
             return;
         }
 
+        List<string> types = ImportTypeNode.Checked(_types);
+        if (types.Count == 0)
+        {
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Keine Endpunkte gewählt", "Links mindestens einen Objekttyp anhaken.");
+            return;
+        }
+
+        ImportSet input = loadedSet.Only(types);
         ImportMode mode = Mode;
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
-        SetPlan(null, null);
-        SetResult(null);
+        ClearPlan();
         SetBusy(true);
-        ResultBanner.Visibility = Visibility.Collapsed;
-        WarningList.ItemsSource = null;
-        _rows = [];
-        EntryGrid.ItemsSource = null;
-        ResultCardTitle.Text = "Plan";
-        ActionColumn.Header = "Aktion";
-        ProgressText.Text = "Dateien werden gelesen …";
+        ProgressText.Text = "Schema wird geladen …";
 
         // Progress<T> is created on the UI thread and posts its reports back to it.
         var progress = new Progress<ImportProgress>(p => ProgressText.Text = p.Phase switch
@@ -94,11 +99,10 @@ public partial class ImportWindow : ChromeWindow
         {
             (ImportSet set, ImportPlan plan, SchemaCatalog catalog) = await Task.Run(async () =>
             {
-                ImportSet input = ImportSource.Load([source]);
                 using NetBoxClient client = _clientFactory.Create(_profile);
-                SchemaLoadResult loaded = await _schemaCache.LoadAsync(client, refresh: false, cancellation.Token).ConfigureAwait(false);
-                ImportPlan planned = await new ImportPlanner(client, loaded.Catalog).PlanAsync(input, mode, progress, cancellation.Token).ConfigureAwait(false);
-                return (input, planned, loaded.Catalog);
+                SchemaLoadResult schema = await _schemaCache.LoadAsync(client, refresh: false, cancellation.Token).ConfigureAwait(false);
+                ImportPlan planned = await new ImportPlanner(client, schema.Catalog).PlanAsync(input, mode, progress, cancellation.Token).ConfigureAwait(false);
+                return (input, planned, schema.Catalog);
             }, cancellation.Token);
 
             ShowPlan(set, plan);
@@ -418,7 +422,150 @@ public partial class ImportWindow : ChromeWindow
         or SchemaException or ExportFileException or ProfileException or Core.Security.SecretProtectionException or IOException
         or UnauthorizedAccessException;
 
-    private void OnBrowseFileClick(object sender, RoutedEventArgs e)
+    private async void OnLoadClick(object sender, RoutedEventArgs e) => await LoadAsync();
+
+    /// <summary>Reads the export file or folder in the source field and shows its object types.</summary>
+    private async Task LoadAsync()
+    {
+        if (_work is not null)
+        {
+            return;
+        }
+
+        string source = SourceBox.Text.Trim();
+        if (source.Length == 0 || !Path.IsPathFullyQualified(source) || !(File.Exists(source) || Directory.Exists(source)))
+        {
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Quelle prüfen", "Eine vorhandene Exportdatei oder einen Ordner mit vollständigem Pfad angeben.");
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _work = cancellation;
+        ClearLoaded();
+        SetBusy(true);
+        ProgressText.Text = "Dateien werden gelesen …";
+        try
+        {
+            ImportSet set = await Task.Run(() => ImportSource.Load([source]), cancellation.Token);
+            _set = set;
+            _loadedSource = source;
+            _types = ImportTypeNode.Build(set, OnTypesChanged);
+            TypeTree.ItemsSource = _types;
+            ResultBanner.Visibility = Visibility.Collapsed;
+            SourceInfo.Text = Describe(set);
+            ShowTypes();
+        }
+        catch (OperationCanceledException)
+        {
+            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, "Abgebrochen", "Das Laden wurde abgebrochen.");
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Exportdatei nicht geladen", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Loading the import files failed unexpectedly");
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+        }
+        finally
+        {
+            _work = null;
+            SetBusy(false);
+            ProgressText.Text = string.Empty;
+        }
+    }
+
+    private static string Describe(ImportSet set)
+    {
+        string files = set.Files.Count == 1 ? "1 Datei" : $"{set.Files.Count:N0} Dateien";
+        string sources = string.Join(", ", set.Files
+            .Select(f => $"„{f.Header.SourceProfile}“ (NetBox {f.Header.SourceNetBoxVersion})")
+            .Distinct(StringComparer.Ordinal));
+        string time = set.Files.Count == 1 ? $" vom {set.Files[0].Header.ExportedAt.ToLocalTime():g}" : string.Empty;
+        return $"{files} mit {set.ObjectCount:N0} Objekten in {set.Objects.Count:N0} Objekttypen, exportiert aus {sources}{time}.";
+    }
+
+    /// <summary>A changed path no longer matches the loaded files: they and the plan are discarded.</summary>
+    private void OnSourceChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_work is null && _set is not null && !string.Equals(SourceBox.Text.Trim(), _loadedSource, StringComparison.Ordinal))
+        {
+            ClearLoaded();
+        }
+    }
+
+    private void ClearLoaded()
+    {
+        _set = null;
+        _loadedSource = null;
+        _types = [];
+        TypeTree.ItemsSource = null;
+        TypeInfo.Text = "Noch keine Exportdatei geladen.";
+        SourceInfo.Text = "Die geladenen Objekttypen erscheinen links; im Ziel wird erst mit „Übernehmen“ etwas geändert, gelöscht wird nie etwas.";
+        ClearPlan();
+        UpdateTypeButtons();
+    }
+
+    private void ClearPlan()
+    {
+        SetPlan(null, null);
+        SetResult(null);
+        ResultBanner.Visibility = Visibility.Collapsed;
+        WarningList.ItemsSource = null;
+        _rows = [];
+        _rowsByEntry = [];
+        EntryGrid.ItemsSource = null;
+        ResultCardTitle.Text = "Plan";
+        ActionColumn.Header = "Aktion";
+    }
+
+    /// <summary>The chosen object types changed: the plan no longer matches them.</summary>
+    private void OnTypesChanged()
+    {
+        if (_plan is not null || _result is not null)
+        {
+            ClearPlan();
+        }
+
+        ShowTypes();
+    }
+
+    private void ShowTypes()
+    {
+        List<string> chosen = ImportTypeNode.Checked(_types);
+        int total = _types.Sum(a => a.Children.Count);
+        int objects = _set is null ? 0 : chosen.Sum(t => _set.Objects[t].Count);
+        TypeInfo.Text = _set is null ? "Noch keine Exportdatei geladen."
+            : $"{chosen.Count:N0} von {total:N0} Objekttypen gewählt, {objects:N0} Objekte. Nur gewählte Typen kommen in den Plan.";
+        UpdateTypeButtons();
+    }
+
+    private void OnTypesAllClick(object sender, RoutedEventArgs e) => SetAllTypes(true);
+
+    private void OnTypesNoneClick(object sender, RoutedEventArgs e) => SetAllTypes(false);
+
+    private void SetAllTypes(bool value)
+    {
+        if (_work is not null)
+        {
+            return;
+        }
+
+        ImportTypeNode.SetAll(_types, value);
+        OnTypesChanged();
+    }
+
+    private void UpdateTypeButtons()
+    {
+        bool idle = _work is null;
+        bool loaded = _set is not null;
+        TypesAllButton.IsEnabled = idle && loaded;
+        TypesNoneButton.IsEnabled = idle && loaded;
+        PlanButton.IsEnabled = idle && loaded && ImportTypeNode.Checked(_types).Count > 0;
+    }
+
+    private async void OnBrowseFileClick(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
@@ -433,10 +580,11 @@ public partial class ImportWindow : ChromeWindow
         if (dialog.ShowDialog(this) == true)
         {
             SourceBox.Text = dialog.FileName;
+            await LoadAsync();
         }
     }
 
-    private void OnBrowseFolderClick(object sender, RoutedEventArgs e)
+    private async void OnBrowseFolderClick(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Ordner mit Exportdateien auswählen" };
         if (InitialDirectory() is { } folder)
@@ -447,6 +595,7 @@ public partial class ImportWindow : ChromeWindow
         if (dialog.ShowDialog(this) == true)
         {
             SourceBox.Text = dialog.FolderName;
+            await LoadAsync();
         }
     }
 
@@ -471,8 +620,10 @@ public partial class ImportWindow : ChromeWindow
 
     private void SetBusy(bool busy)
     {
-        PlanButton.IsEnabled = !busy;
         SourceBox.IsEnabled = !busy;
+        LoadButton.IsEnabled = !busy;
+        TypeTree.IsEnabled = !busy;
+        UpdateTypeButtons();
         UpsertRadio.IsEnabled = !busy;
         CreateOnlyRadio.IsEnabled = !busy;
         UpdateOnlyRadio.IsEnabled = !busy;
