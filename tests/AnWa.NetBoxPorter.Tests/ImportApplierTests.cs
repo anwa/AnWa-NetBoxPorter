@@ -33,12 +33,102 @@ public sealed class ImportApplierTests
         return set;
     }
 
-    private static async Task<ImportResult> Import(RecordedTransport transport, ImportSet set, bool skipErrors = false, CancellationToken? cancellation = null)
+    private static async Task<ImportResult> Import(RecordedTransport transport, ImportSet set, bool skipErrors = false, int batchSize = ImportApplier.DefaultBatchSize)
     {
         using var client = new NetBoxClient(transport);
         CancellationToken token = TestContext.Current.CancellationToken;
         ImportPlan plan = await new ImportPlanner(client, SchemaFixture.Catalog).PlanAsync(set, ImportMode.Upsert, cancellationToken: token);
-        return await new ImportApplier(client, SchemaFixture.Catalog).ApplyAsync(plan, skipErrors, cancellationToken: cancellation ?? token);
+        return await new ImportApplier(client, SchemaFixture.Catalog).ApplyAsync(plan, skipErrors, cancellationToken: token, batchSize: batchSize);
+    }
+
+    private static string RegionJson(long id, string slug, string? parent = null) => parent is null
+        ? $$"""{"$id": {{id}}, "name": "{{slug}}", "slug": "{{slug}}", "parent": null}"""
+        : $$$"""{"$id": {{{id}}}, "name": "{{{slug}}}", "slug": "{{{slug}}}", "parent": {"$ref": "dcim.region", "$id": 1, "parent": null, "slug": "{{{parent}}}"}}""";
+
+    private static RecordedTransport NoRegions(params string[] slugs) =>
+        new RecordedTransport().With(Lookup("dcim.region", "slug", slugs), 200, Results());
+
+    /// <summary>Answers a POST of one region or of a list with IDs from 100 on; slugs in <paramref name="rejected"/> are refused.</summary>
+    private static Func<string, NetBoxResponse> CreateRegions(params string[] rejected)
+    {
+        int next = 100;
+        return body =>
+        {
+            JsonNode node = JsonNode.Parse(body)!;
+            List<JsonObject> items = node is JsonArray list ? list.Select(i => i!.AsObject()).ToList() : [node.AsObject()];
+            if (items.Any(i => rejected.Contains(i["slug"]!.GetValue<string>())))
+            {
+                return new NetBoxResponse(400, """{"slug": ["rejected"]}""");
+            }
+
+            JsonNode[] created = items.Select(_ => (JsonNode)new JsonObject { ["id"] = next++ }).ToArray();
+            return new NetBoxResponse(201, node is JsonArray ? new JsonArray(created).ToJsonString() : created[0].ToJsonString());
+        };
+    }
+
+    [Fact]
+    public async Task IndependentObjectsOfOneTypeAreCreatedWithOneRequest()
+    {
+        RecordedTransport transport = NoRegions("a", "b", "c").Answering(HttpMethod.Post, "api/dcim/regions/", CreateRegions());
+
+        ImportResult result = await Import(transport, Set(("dcim.region", RegionJson(1, "a")), ("dcim.region", RegionJson(2, "b")), ("dcim.region", RegionJson(3, "c"))));
+
+        string write = Assert.Single(transport.Writes);
+        Assert.StartsWith("""POST api/dcim/regions/ [{"name":"a",""", write, StringComparison.Ordinal);
+        Assert.Equal([100L, 101L, 102L], result.Entries.Select(e => e.TargetId!.Value).Order());
+        Assert.Equal((1, 1, 0), (result.Requests, result.BulkRequests, result.Fallbacks));
+    }
+
+    [Fact]
+    public async Task ARejectedBulkRequestIsRepeatedObjectByObject()
+    {
+        RecordedTransport transport = NoRegions("a", "b", "c").Answering(HttpMethod.Post, "api/dcim/regions/", CreateRegions("b"));
+
+        ImportResult result = await Import(transport, Set(("dcim.region", RegionJson(1, "a")), ("dcim.region", RegionJson(2, "b")), ("dcim.region", RegionJson(3, "c"))));
+
+        Assert.Equal(4, transport.Writes.Count);
+        Assert.Equal(ApplyOutcome.Failed, result.Entries.Single(e => e.Plan.Label == "b").Outcome);
+        Assert.Equal(2, result.Count(ApplyOutcome.Created));
+        Assert.Equal((4, 1, 1), (result.Requests, result.BulkRequests, result.Fallbacks));
+    }
+
+    [Fact]
+    public async Task ObjectsThatDependOnEachOtherAreNotInTheSameRequest()
+    {
+        RecordedTransport transport = NoRegions("a", "b", "c").Answering(HttpMethod.Post, "api/dcim/regions/", CreateRegions());
+
+        ImportResult result = await Import(transport, Set(("dcim.region", RegionJson(1, "a")), ("dcim.region", RegionJson(2, "b", "a")), ("dcim.region", RegionJson(3, "c", "a"))));
+
+        Assert.Equal(2, transport.Writes.Count);
+        Assert.Contains("\"parent\":100", transport.Writes[1], StringComparison.Ordinal);
+        Assert.Equal(3, result.Count(ApplyOutcome.Created));
+    }
+
+    [Fact]
+    public async Task BatchSizeOneWritesEveryObjectOnItsOwn()
+    {
+        RecordedTransport transport = NoRegions("a", "b").Answering(HttpMethod.Post, "api/dcim/regions/", CreateRegions());
+
+        ImportResult result = await Import(transport, Set(("dcim.region", RegionJson(1, "a")), ("dcim.region", RegionJson(2, "b"))), batchSize: 1);
+
+        Assert.Equal(2, transport.Writes.Count);
+        Assert.Equal(0, result.BulkRequests);
+    }
+
+    [Fact]
+    public async Task BulkUpdatesCarryTheIds()
+    {
+        RecordedTransport transport = new RecordedTransport()
+            .With(Lookup("dcim.region", "slug", "a", "b"), 200, Results(
+                """{"id": 7, "name": "a", "slug": "a", "parent": null, "description": "old"}""",
+                """{"id": 8, "name": "b", "slug": "b", "parent": null, "description": "old"}"""))
+            .With(HttpMethod.Patch, "api/dcim/regions/", 200, """[{"id": 7}, {"id": 8}]""");
+        static string Changed(long id, string slug) => RegionJson(id, slug).Replace("\"parent\": null", "\"parent\": null, \"description\": \"new\"", StringComparison.Ordinal);
+
+        ImportResult result = await Import(transport, Set(("dcim.region", Changed(1, "a")), ("dcim.region", Changed(2, "b"))));
+
+        Assert.Equal(["""PATCH api/dcim/regions/ [{"description":"new","id":7},{"description":"new","id":8}]"""], transport.Writes);
+        Assert.Equal(2, result.Count(ApplyOutcome.Updated));
     }
 
     private static ApplyEntry Entry(ImportResult result, string type) => result.Entries.Single(e => e.Plan.Type == type);
@@ -99,7 +189,7 @@ public sealed class ImportApplierTests
             .With(Lookup("dcim.interface", "name", "eth0"), 200, Results())
             .With(Lookup("ipam.ipaddress", "address"), 200, Results())
             .With(HttpMethod.Post, "api/dcim/devices/", 201, """{"id": 500}""")
-            .With("api/dcim/interfaces/?device_id=500&name=eth0&limit=2", 200, Results("""{"id": 900, "name": "eth0"}"""))
+            .With("api/dcim/interfaces/?device_id=500&limit=1000&offset=0", 200, Results("""{"id": 900, "name": "eth0"}"""))
             .With(HttpMethod.Patch, "api/dcim/interfaces/900/", 200, """{"id": 900}""")
             .With(HttpMethod.Post, "api/ipam/ip-addresses/", 201, """{"id": 901}""")
             .With(HttpMethod.Patch, "api/dcim/devices/500/", 200, """{"id": 500}""");

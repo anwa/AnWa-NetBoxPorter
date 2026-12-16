@@ -36,6 +36,8 @@ public partial class ImportWindow : ChromeWindow
     private List<PlanRow> _rows = [];
     private ImportPlan? _plan;
     private SchemaCatalog? _catalog;
+    private IReadOnlyList<ImportFile> _files = [];
+    private ImportResult? _result;
 
     public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
     {
@@ -71,6 +73,7 @@ public partial class ImportWindow : ChromeWindow
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
         SetPlan(null, null);
+        SetResult(null);
         SetBusy(true);
         ResultBanner.Visibility = Visibility.Collapsed;
         WarningList.ItemsSource = null;
@@ -100,6 +103,7 @@ public partial class ImportWindow : ChromeWindow
             }, cancellation.Token);
 
             ShowPlan(set, plan);
+            _files = set.Files;
             SetPlan(plan, catalog);
         }
         catch (OperationCanceledException)
@@ -186,6 +190,7 @@ public partial class ImportWindow : ChromeWindow
             }, CancellationToken.None);
 
             ShowResult(result);
+            SetResult(result);
         }
         catch (Exception ex) when (IsExpected(ex))
         {
@@ -207,7 +212,7 @@ public partial class ImportWindow : ChromeWindow
     private void ShowResult(ImportResult result)
     {
         string counts = $"{result.Count(ApplyOutcome.Created):N0} angelegt, {result.Count(ApplyOutcome.Updated):N0} geändert, "
-            + $"{result.Count(ApplyOutcome.Failed):N0} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun):N0} nicht ausgeführt.";
+            + $"{result.Count(ApplyOutcome.Failed):N0} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun):N0} nicht ausgeführt. {PlanText.Requests(result)}";
         if (result.AbortReason is { } reason)
         {
             ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import vorzeitig beendet", $"{reason} {counts}");
@@ -242,6 +247,41 @@ public partial class ImportWindow : ChromeWindow
                 _ => PlanAction.Error,
             })).ToList();
         ApplyFilter();
+    }
+
+    private void SetResult(ImportResult? result)
+    {
+        _result = result;
+        SaveLogButton.Visibility = result is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnSaveLogClick(object sender, RoutedEventArgs e)
+    {
+        if (_result is not { } result)
+        {
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Protokoll speichern",
+            Filter = "JSON-Dateien (*.json)|*.json",
+            FileName = ResultLog.SuggestedFileName(_profile.Name, result.StartedAt),
+            InitialDirectory = InitialDirectory(),
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            ResultLog.Write(dialog.FileName, result, _profile.Name, Core.AppVersion.Current, _files);
+        }
+        catch (ExportFileException ex)
+        {
+            MessageDialog.Show(this, ex.Message, "Protokoll nicht gespeichert", StatusKind.Error);
+        }
     }
 
     private void SetPlan(ImportPlan? plan, SchemaCatalog? catalog)

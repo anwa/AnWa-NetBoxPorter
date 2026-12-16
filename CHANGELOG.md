@@ -2,6 +2,19 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-16
+
+### Added
+
+- Bulk requests: consecutive objects of one type that do not refer to each other are created or updated with one request of up to `--batch-size` objects (default 50, 1 to 1000). When NetBox rejects such a request, its objects are written one by one, so that only the rejected objects fail. The deferred fields of the second step are set per type in the same way.
+- Result log: `import --apply --log <file>` and "Protokoll speichern …" in the import window write the result of every object as JSON (format in `docs/import.md`). The output and the window show the number of requests.
+- README: features, quick start and limits.
+
+### Changed
+
+- The components of a newly created device are read once per type to find the ones NetBox created from templates, instead of one request per component.
+- A failed lookup of such components fails only the object instead of stopping the import.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

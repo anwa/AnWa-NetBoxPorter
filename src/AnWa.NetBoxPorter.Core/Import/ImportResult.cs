@@ -33,6 +33,8 @@ public sealed class ApplyEntry(PlanEntry plan)
 
     internal bool Done { get; set; }
 
+    internal bool SecondStepDone { get; set; }
+
     internal void Fail(string message)
     {
         Outcome = ApplyOutcome.Failed;
@@ -53,6 +55,22 @@ public sealed class ImportResult(ImportPlan plan)
 
     /// <summary>The import was cancelled; objects after that point were not attempted.</summary>
     public bool Cancelled { get; internal set; }
+
+    public DateTimeOffset StartedAt { get; internal set; } = DateTimeOffset.Now;
+
+    public DateTimeOffset FinishedAt { get; internal set; } = DateTimeOffset.Now;
+
+    /// <summary>Objects per request that the import was run with.</summary>
+    public int BatchSize { get; internal set; } = 1;
+
+    /// <summary>Write requests sent (POST and PATCH), bulk and single.</summary>
+    public int Requests { get; internal set; }
+
+    /// <summary>Write requests with several objects.</summary>
+    public int BulkRequests { get; internal set; }
+
+    /// <summary>Bulk requests that NetBox rejected and whose objects were then written one by one.</summary>
+    public int Fallbacks { get; internal set; }
 
     /// <summary>Why the import stopped early (connection lost, token rejected), or null.</summary>
     public string? AbortReason { get; internal set; }

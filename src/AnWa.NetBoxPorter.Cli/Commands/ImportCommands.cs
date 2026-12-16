@@ -1,7 +1,9 @@
 using System.CommandLine;
 using System.Globalization;
 
+using AnWa.NetBoxPorter.Core;
 using AnWa.NetBoxPorter.Core.Api;
+using AnWa.NetBoxPorter.Core.Export;
 using AnWa.NetBoxPorter.Core.Import;
 using AnWa.NetBoxPorter.Core.Profiles;
 using AnWa.NetBoxPorter.Core.Schema;
@@ -37,9 +39,23 @@ internal static class ImportCommands
         var apply = new Option<bool>("--apply") { Description = "Den Plan im Ziel ausführen; ohne diese Option wird nichts geschrieben" };
         var yes = new Option<bool>("--yes", "-y") { Description = "Mit --apply ohne Rückfrage ausführen" };
         var skipErrors = new Option<bool>("--skip-errors") { Description = "Mit --apply die fehlerfreien Objekte übernehmen, auch wenn der Plan Fehler hat" };
+        var batchSize = new Option<int>("--batch-size")
+        {
+            Description = $"Mit --apply Objekte je Anfrage, 1 bis {ImportApplier.MaxBatchSize}; 1 schreibt jedes Objekt einzeln",
+            DefaultValueFactory = _ => ImportApplier.DefaultBatchSize,
+        };
+        batchSize.Validators.Add(result =>
+        {
+            int value = result.GetValueOrDefault<int>();
+            if (value is < 1 or > ImportApplier.MaxBatchSize)
+            {
+                result.AddError($"--batch-size muss zwischen 1 und {ImportApplier.MaxBatchSize} liegen.");
+            }
+        });
+        var log = new Option<string?>("--log") { Description = "Mit --apply das Ergebnis jedes Objekts als JSON in diese Datei schreiben" };
         var command = new Command("import", "Import in eine NetBox-Instanz planen und mit --apply ausführen")
         {
-            profile, input, mode, details, apply, yes, skipErrors, refresh,
+            profile, input, mode, details, apply, yes, skipErrors, batchSize, log, refresh,
         };
 
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
@@ -55,6 +71,13 @@ internal static class ImportCommands
             if (applying && !parse.GetValue(yes) && (!host.IsInteractive || json))
             {
                 host.WriteError("--apply ohne Rückfrage nur mit --yes.");
+                return ExitCodes.InvalidUsage;
+            }
+
+            string? logFile = parse.GetValue(log);
+            if (logFile is not null && (!applying || logFile.Trim().Length == 0 || Directory.Exists(logFile)))
+            {
+                host.WriteError(applying ? "--log braucht einen Dateinamen." : "--log gibt es nur zusammen mit --apply.");
                 return ExitCodes.InvalidUsage;
             }
 
@@ -82,10 +105,16 @@ internal static class ImportCommands
 
             if (json)
             {
-                ImportResult? result = willApply ? await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, cancellationToken).ConfigureAwait(false) : null;
+                ImportResult? result = willApply
+                    ? await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, parse.GetValue(batchSize), cancellationToken).ConfigureAwait(false)
+                    : null;
                 if (result is not null)
                 {
                     exitCode = result.HasFailures ? ExitCodes.ApplyFailed : ExitCodes.Ok;
+                    if (logFile is not null && !WriteLog(host, logFile, result, connection.Name, set.Files))
+                    {
+                        exitCode = ExitCodes.InvalidUsage;
+                    }
                 }
 
                 host.WriteJson(new
@@ -129,6 +158,7 @@ internal static class ImportCommands
                     {
                         cancelled = result.Cancelled,
                         abortReason = result.AbortReason,
+                        requests = new { total = result.Requests, bulk = result.BulkRequests, fallbacks = result.Fallbacks },
                         counts = new
                         {
                             created = result.Count(ApplyOutcome.Created),
@@ -244,15 +274,40 @@ internal static class ImportCommands
                 return ExitCodes.Ok;
             }
 
-            ImportResult applied = await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, cancellationToken).ConfigureAwait(false);
+            ImportResult applied = await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, parse.GetValue(batchSize), cancellationToken).ConfigureAwait(false);
             WriteResult(host, applied, parse.GetValue(details));
+            if (logFile is not null)
+            {
+                if (!WriteLog(host, logFile, applied, connection.Name, set.Files))
+                {
+                    return ExitCodes.InvalidUsage;
+                }
+
+                host.Out.MarkupLineInterpolated($"[grey]Protokoll: {Path.GetFullPath(logFile)}[/]");
+            }
+
             return applied.HasFailures ? ExitCodes.ApplyFailed : ExitCodes.Ok;
         }));
         return command;
     }
 
+    /// <summary>Writes the result log; an error is reported and makes the command fail with exit code 2.</summary>
+    private static bool WriteLog(CliHost host, string file, ImportResult result, string profile, IReadOnlyList<ImportFile> files)
+    {
+        try
+        {
+            ResultLog.Write(file, result, profile, AppVersion.Current, files);
+            return true;
+        }
+        catch (ExportFileException ex)
+        {
+            host.WriteError(ex.Message);
+            return false;
+        }
+    }
+
     private static async Task<ImportResult> ApplyAsync(CliHost host, ParseResult parse, NetBoxClient client, SchemaCatalog catalog, ImportPlan plan, bool skipErrors,
-        CancellationToken cancellationToken)
+        int batchSize, CancellationToken cancellationToken)
     {
         bool verbose = !parse.GetValue(host.Json) && parse.GetValue(host.Verbose);
         var progress = new SynchronousProgress<ApplyProgress>(p =>
@@ -262,7 +317,7 @@ internal static class ImportCommands
                 host.Error.MarkupLineInterpolated($"[grey]Schritt {p.Step}: {p.Done + 1}/{p.Total} {p.Type}[/]");
             }
         });
-        return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellationToken).ConfigureAwait(false);
+        return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellationToken, batchSize).ConfigureAwait(false);
     }
 
     private static void WriteResult(CliHost host, ImportResult result, bool details)
@@ -326,13 +381,10 @@ internal static class ImportCommands
 
         host.Out.MarkupLineInterpolated(
             $"{result.Count(ApplyOutcome.Created)} angelegt, {result.Count(ApplyOutcome.Updated)} geändert, {result.Count(ApplyOutcome.Failed)} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun)} nicht ausgeführt.");
+        host.Out.MarkupLineInterpolated($"[grey]{PlanText.Requests(result)}[/]");
     }
 
-    internal static string OutcomeName(ApplyOutcome outcome) => outcome switch
-    {
-        ApplyOutcome.NotRun => "notRun",
-        _ => outcome.ToString().ToLowerInvariant(),
-    };
+    internal static string OutcomeName(ApplyOutcome outcome) => ResultLog.OutcomeName(outcome);
 
     private static string Count(int value) => value == 0 ? string.Empty : value.ToString(CultureInfo.CurrentCulture);
 

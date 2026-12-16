@@ -18,6 +18,24 @@ public static class PlanText
         _ => "Fehler",
     };
 
+    /// <summary>How many write requests an import sent, for example "12 Schreibanfragen, davon 3 Sammelanfragen".</summary>
+    public static string Requests(ImportResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        string text = $"{result.Requests} {(result.Requests == 1 ? "Schreibanfrage" : "Schreibanfragen")}";
+        if (result.BulkRequests > 0)
+        {
+            text += $", davon {result.BulkRequests} {(result.BulkRequests == 1 ? "Sammelanfrage" : "Sammelanfragen")}";
+        }
+
+        if (result.Fallbacks > 0)
+        {
+            text += $"; {result.Fallbacks} von NetBox abgelehnte {(result.Fallbacks == 1 ? "Sammelanfrage wurde" : "Sammelanfragen wurden")} einzeln wiederholt";
+        }
+
+        return text + ".";
+    }
+
     public static string Outcome(ApplyOutcome outcome) => outcome switch
     {
         ApplyOutcome.Created => "Angelegt",

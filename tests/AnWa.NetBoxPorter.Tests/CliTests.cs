@@ -331,6 +331,46 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportApplyWritesTheResultLog()
+    {
+        AddLabProfile();
+        _transport = SchemaServer()
+            .With(ImportPlannerTests.Lookup("extras.tags", "slug", "core"), 200,
+                """{"count": 1, "results": [{"id": 1, "name": "Core", "slug": "core", "color": "ff0000"}]}""")
+            .With(HttpMethod.Patch, "api/extras/tags/1/", 200, """{"id": 1}""");
+        string file = ImportFile("""{"extras.tag": [{"$id": 7, "name": "Core", "slug": "core", "color": "00ff00"}]}""");
+        string logFile = _temp.File("logs/result.json");
+
+        var (exitCode, output, _) = await Run("import", "-p", "lab", "-i", file, "--apply", "--yes", "--log", logFile);
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        Assert.Contains("1 Schreibanfrage.", output, StringComparison.Ordinal);
+        using JsonDocument log = JsonDocument.Parse(File.ReadAllText(logFile));
+        Assert.Equal("anwa-netboxporter-result", log.RootElement.GetProperty("format").GetString());
+        Assert.Equal("lab", log.RootElement.GetProperty("target").GetProperty("profile").GetString());
+        JsonElement entry = log.RootElement.GetProperty("entries")[0];
+        Assert.Equal("update", entry.GetProperty("planned").GetString());
+        Assert.Equal("updated", entry.GetProperty("outcome").GetString());
+        Assert.Equal("color", entry.GetProperty("changes")[0].GetProperty("field").GetString());
+        Assert.DoesNotContain("netbox.test", File.ReadAllText(logFile), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--log", "x.json")]
+    [InlineData("--apply", "--yes", "--batch-size", "0")]
+    [InlineData("--apply", "--yes", "--batch-size", "1001")]
+    public async Task ImportRefusesInvalidApplyOptions(params string[] options)
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+
+        var (exitCode, _, _) = await Run(["import", "-p", "lab", "-i", ImportFile("{}"), .. options]);
+
+        Assert.Equal(ExitCodes.InvalidUsage, exitCode);
+        Assert.Empty(_transport.Writes);
+    }
+
+    [Fact]
     public async Task ImportApplyFailuresHaveTheirExitCode()
     {
         AddLabProfile();
