@@ -2,6 +2,13 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-16
+
+### Added
+
+- Export and import window: the endpoint tree can show the object types like the menu of the NetBox web interface (menus, groups and German labels such as "Geräte › Gerätekomponenten › Schnittstellen") or, as before, by API app and endpoint. "NetBox-Menü" and "API" above the tree switch between them; the checked types stay checked, and the choice is saved in `settings.json` as `treeLayout`. The menu view is the default.
+- The menu is taken from the NetBox v4.7.7 source by `tools/generate-netbox-menu.py`; object types that the menu does not list appear under "Weitere".
+
 ## [0.8.1] - 2026-12-16
 
 ### Changed

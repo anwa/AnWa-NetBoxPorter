@@ -32,15 +32,20 @@ public partial class ExportWindow : ChromeWindow
     private readonly ILogger _logger;
     private CancellationTokenSource? _work;
     private SchemaCatalog? _catalog;
-    private ObservableCollection<EndpointNode> _tree = [];
+    private readonly ProfileStore _store;
+    private ObservableCollection<TypeNode> _tree = [];
+    private TreeLayout _layout;
 
-    public ExportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
+    public ExportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ProfileStore store, ILogger logger)
     {
         _profile = profile;
         _clientFactory = clientFactory;
         _schemaCache = schemaCache;
+        _store = store;
         _logger = logger;
         InitializeComponent();
+        _layout = store.LoadTreeLayout();
+        (_layout == TreeLayout.Api ? ApiLayoutRadio : MenuLayoutRadio).IsChecked = true;
         Title = $"Export aus „{profile.Name}“";
         Subtitle = profile.BaseUrl.ToString();
         TargetBox.Text = DefaultTarget();
@@ -79,15 +84,9 @@ public partial class ExportWindow : ChromeWindow
                 return await _schemaCache.LoadAsync(client, refresh, cancellation.Token).ConfigureAwait(false);
             }, cancellation.Token);
 
-            HashSet<string> previous = EndpointNode.Checked(_tree).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+            HashSet<string> previous = CheckedTypes();
             _catalog = loaded.Catalog;
-            _tree = EndpointNode.Build(loaded.Catalog);
-            foreach (EndpointNode endpoint in _tree.SelectMany(a => a.Children).Where(c => previous.Contains(c.Type!.Name)))
-            {
-                endpoint.IsChecked = true;
-            }
-
-            EndpointTree.ItemsSource = _tree;
+            ShowTree(previous);
             CatalogInfo.Text = $"NetBox {loaded.Catalog.NetBoxVersion}, {loaded.Catalog.Types.Count} Endpunkte"
                 + (loaded.FromCache ? " (Schema aus dem Cache)" : string.Empty);
         }
@@ -120,7 +119,7 @@ public partial class ExportWindow : ChromeWindow
             return;
         }
 
-        List<ObjectTypeInfo> types = EndpointNode.Checked(_tree);
+        List<ObjectTypeInfo> types = TypeNode.Checked(_tree).Select(l => l.Info!).ToList();
         if (types.Count == 0)
         {
             ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Nichts ausgewählt", "Mindestens einen Endpunkt auswählen.");
@@ -149,7 +148,7 @@ public partial class ExportWindow : ChromeWindow
             return;
         }
 
-        var request = new ExportRequest(EndpointNode.Selectors(_tree), filters, WithDependencies: DependenciesBox.IsChecked == true);
+        var request = new ExportRequest(catalog.Selectors(types), filters, WithDependencies: DependenciesBox.IsChecked == true);
         ExportFormat format = Format;
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
@@ -307,9 +306,55 @@ public partial class ExportWindow : ChromeWindow
 
     private void OnClearClick(object sender, RoutedEventArgs e)
     {
-        foreach (EndpointNode app in _tree)
+        TypeNode.Check(_tree, new HashSet<string>());
+    }
+
+    private HashSet<string> CheckedTypes() =>
+        TypeNode.Checked(_tree).Select(l => l.Type).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Builds the endpoint tree of the catalog in the chosen layout and checks <paramref name="checkedTypes"/>.</summary>
+    private void ShowTree(HashSet<string> checkedTypes)
+    {
+        if (_catalog is not { } catalog)
         {
-            app.IsChecked = false;
+            return;
+        }
+
+        IEnumerable<TypeLeaf> leaves = catalog.Types.Select(t => new TypeLeaf(
+            t.Name,
+            t.Endpoint[(t.App.Length + 1)..],
+            t.InAppSelection ? t.Name : $"{t.Name} – nur einzeln wählbar",
+            t.InAppSelection ? t.Endpoint : $"{t.Endpoint} – nur einzeln wählbar",
+            t.InAppSelection,
+            t));
+        _tree = TypeNode.Build(leaves, _layout, l => l.Count == 1 ? "1 Endpunkt" : $"{l.Count} Endpunkte", checkedTypes, () => { });
+        EndpointTree.ItemsSource = _tree;
+    }
+
+    /// <summary>Switches between the NetBox menu and the API apps; the checked endpoints stay checked.</summary>
+    private void OnLayoutChanged(object sender, RoutedEventArgs e)
+    {
+        TreeLayout layout = ApiLayoutRadio.IsChecked == true ? TreeLayout.Api : TreeLayout.Menu;
+        if (EndpointTree is null || layout == _layout)
+        {
+            return;
+        }
+
+        _layout = layout;
+        ShowTree(CheckedTypes());
+        SaveLayout(_store, layout);
+    }
+
+    /// <summary>Saves the tree layout for the next window; a failure only costs the setting.</summary>
+    internal static void SaveLayout(ProfileStore store, TreeLayout layout)
+    {
+        try
+        {
+            store.SaveTreeLayout(layout);
+        }
+        catch (ProfileException)
+        {
+            // The layout is a convenience; the settings file reports its problems where profiles are edited.
         }
     }
 

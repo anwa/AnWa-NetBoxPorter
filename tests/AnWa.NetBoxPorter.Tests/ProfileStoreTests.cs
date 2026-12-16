@@ -37,6 +37,19 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheTreeLayoutIsSavedAndDefaultsToTheMenu()
+    {
+        ProfileStore store = CreateStore();
+        Assert.Equal(TreeLayout.Menu, store.LoadTreeLayout());
+
+        store.SaveTreeLayout(TreeLayout.Api);
+        store.SaveTheme(UiTheme.Light);
+
+        Assert.Equal(TreeLayout.Api, CreateStore().LoadTreeLayout());
+        Assert.Equal(UiTheme.Light, CreateStore().LoadTheme());
+    }
+
+    [Fact]
     public void AnUnreadableFileMeansTheSystemTheme()
     {
         ProfileStore store = CreateStore();

@@ -44,6 +44,30 @@ public sealed class SchemaCatalog
         _byName.GetValueOrDefault(nameOrEndpoint.Trim()) ?? _byEndpoint.GetValueOrDefault(nameOrEndpoint.Trim());
 
     /// <summary>
+    /// The selection as a user would type it for <paramref name="chosen"/> types: an app when all types of its app
+    /// selection are chosen, otherwise the single endpoints, in catalog order.
+    /// </summary>
+    public List<string> Selectors(IEnumerable<ObjectTypeInfo> chosen)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        var set = chosen.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var selectors = new List<string>();
+        foreach (IGrouping<string, ObjectTypeInfo> app in Types.GroupBy(t => t.App))
+        {
+            List<ObjectTypeInfo> inApp = app.Where(t => t.InAppSelection).ToList();
+            bool whole = inApp.Count > 0 && inApp.All(t => set.Contains(t.Name));
+            if (whole)
+            {
+                selectors.Add(app.Key);
+            }
+
+            selectors.AddRange(app.Where(t => set.Contains(t.Name) && !(whole && t.InAppSelection)).Select(t => t.Endpoint));
+        }
+
+        return selectors;
+    }
+
+    /// <summary>
     /// The type and ID of a NetBox API object URL such as <c>https://host/netbox/api/dcim/sites/5/</c>, or false when the
     /// URL is not one of an exportable type.
     /// </summary>
