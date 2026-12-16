@@ -123,9 +123,9 @@
                         <DockPanel DockPanel.Dock="Top">
                             <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom"
                                         Margin="16,0,0,0" Visibility="Collapsed">
-                                <Button Content="Alle" Click="OnSelectAllClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"
+                                <Button Content="Alle übernehmen" Click="OnSelectAllClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"
                                         ToolTip="Alle Objekte zum Übernehmen auswählen" />
-                                <Button Content="Keine" Click="OnSelectNoneClick" Style="{StaticResource MaterialDesignOutlinedButton}"
+                                <Button Content="Keine übernehmen" Click="OnSelectNoneClick" Style="{StaticResource MaterialDesignOutlinedButton}"
                                         ToolTip="Kein Objekt auswählen" />
                             </StackPanel>
                             <ComboBox x:Name="FilterCombo" DockPanel.Dock="Right" Width="220" SelectedIndex="0"

@@ -2,6 +2,12 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Import window: the buttons above the plan are named "Alle übernehmen" and "Keine übernehmen", so that they differ from "Alle" and "Keine" of the object types.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added
