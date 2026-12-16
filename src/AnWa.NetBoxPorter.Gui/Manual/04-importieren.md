@@ -34,7 +34,7 @@ Eine Änderung an Datei, Endpunkten oder Modus verwirft den Plan; er muss neu er
 
 ## Auswählen, was übernommen wird
 
-Jedes Objekt, das angelegt oder geändert würde, hat in der Spalte „Übern.“ ein Häkchen; am Anfang sind alle gesetzt. „Alle“ und „Keine“ über der Tabelle setzen oder löschen alle.
+Jedes Objekt, das angelegt oder geändert würde, hat in der Spalte „Übern.“ ein Häkchen; am Anfang sind alle gesetzt. „Alle übernehmen“ und „Keine übernehmen“ über der Tabelle setzen oder löschen alle.
 
 Ein neues Objekt braucht die neuen Objekte, auf die es verweist, denn erst beim Anlegen bekommen sie ihre ID im Ziel. Deshalb gilt:
 
