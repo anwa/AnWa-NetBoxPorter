@@ -1,0 +1,63 @@
+<aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.ProfileWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                 xmlns:aw="https://anwa-soft.de/design/wpf"
+                 Style="{StaticResource AppDialog}"
+                 WindowStartupLocation="CenterOwner"
+                 ShowInTaskbar="False"
+                 Width="560"
+                 SizeToContent="Height">
+    <DockPanel>
+        <Border Style="{StaticResource AnWaSoft.DialogButtonBar}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        MinWidth="96"
+                        Margin="0,0,8,0"
+                        IsCancel="True" />
+                <Button x:Name="SaveButton"
+                        MinWidth="96"
+                        IsDefault="True"
+                        Click="OnSaveClick" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Margin="{StaticResource AnWaSoft.Padding.Dialog}">
+            <TextBox x:Name="NameBox"
+                     materialDesign:HintAssist.Hint="Name"
+                     materialDesign:HintAssist.HelperText="Eindeutig; Buchstaben, Ziffern, Punkt, Binde- und Unterstrich"
+                     Style="{StaticResource MaterialDesignFloatingHintTextBox}"
+                     Margin="0,0,0,20" />
+            <TextBox x:Name="UrlBox"
+                     materialDesign:HintAssist.Hint="Basis-URL"
+                     materialDesign:HintAssist.HelperText="z. B. https://netbox.example.com"
+                     Style="{StaticResource MaterialDesignFloatingHintTextBox}"
+                     Margin="0,0,0,20" />
+            <PasswordBox x:Name="TokenBox"
+                         materialDesign:HintAssist.Hint="API-Token"
+                         Style="{StaticResource MaterialDesignFloatingHintRevealPasswordBox}"
+                         Margin="0,0,0,20" />
+            <CheckBox x:Name="SkipTlsBox"
+                      Content="TLS-Zertifikat nicht prüfen (nur für Testsysteme)"
+                      Margin="0,0,0,12" />
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource MaterialDesignIconButton}"
+                        Click="OnBrowseCaClick"
+                        ToolTip="CA-Zertifikat auswählen"
+                        AutomationProperties.Name="CA-Zertifikat auswählen">
+                    <materialDesign:PackIcon Kind="FolderOpen" Width="22" Height="22" />
+                </Button>
+                <TextBox x:Name="CaBox"
+                         materialDesign:HintAssist.Hint="Eigenes CA-Zertifikat (optional, PEM oder DER)"
+                         Style="{StaticResource MaterialDesignFloatingHintTextBox}" />
+            </DockPanel>
+            <TextBox x:Name="TimeoutBox"
+                     materialDesign:HintAssist.Hint="Timeout in Sekunden (optional, Standard 30)"
+                     Style="{StaticResource MaterialDesignFloatingHintTextBox}"
+                     Width="280"
+                     HorizontalAlignment="Left" />
+        </StackPanel>
+    </DockPanel>
+</aw:ChromeWindow>

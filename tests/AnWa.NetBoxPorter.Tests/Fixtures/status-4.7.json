@@ -1,0 +1,13 @@
+{
+  "django-version": "5.2.9",
+  "hostname": "netbox-test",
+  "installed_apps": {
+    "django_filters": "25.2",
+    "rest_framework": "3.16.1"
+  },
+  "netbox-version": "4.7.6",
+  "netbox-full-version": "4.7.6-Docker-5.1.2",
+  "plugins": {},
+  "python-version": "3.13.7",
+  "rq-workers-running": 1
+}

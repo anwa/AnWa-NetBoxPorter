@@ -1,0 +1,12 @@
+{
+  "django-version": "5.2.4",
+  "hostname": "netbox-old",
+  "installed_apps": {},
+  "netbox-version": "4.4.2",
+  "plugins": {
+    "netbox_bgp": "0.16.0",
+    "netbox_topology_views": null
+  },
+  "python-version": "3.12.3",
+  "rq-workers-running": 0
+}

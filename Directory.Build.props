@@ -1,0 +1,22 @@
+<Project>
+  <!-- Single version source of the application (x.y.z, without "v"). -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- Core, CLI and tests target .NET 10 (LTS); the WPF GUI sets net11.0-windows itself, because the AnWa-Soft
+       design library targets .NET 11. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Authors>Andreas Wansner</Authors>
+    <Product>AnWa NetBoxPorter</Product>
+    <Copyright>© $([System.DateTime]::Now.Year) Andreas Wansner</Copyright>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

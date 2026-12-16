@@ -1,0 +1,53 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Markup;
+
+using AnWa.NetBoxPorter.Core.Api;
+using AnWa.NetBoxPorter.Core.Profiles;
+using AnWa.NetBoxPorter.Gui.Windows;
+
+using AnWaSoft.Design.Wpf.Theming;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace AnWa.NetBoxPorter.Gui;
+
+public partial class App : Application
+{
+    private ServiceProvider? _services;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // The user interface is German; numbers and dates use de-DE.
+        CultureInfo culture = CultureInfo.GetCultureInfo("de-DE");
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
+
+        _services = new ServiceCollection()
+            .AddLogging(builder => builder.AddDebug().SetMinimumLevel(LogLevel.Debug))
+            .AddSingleton(_ => ProfileStore.CreateDefault())
+            .AddSingleton<INetBoxClientFactory>(provider => new NetBoxClientFactory(
+                provider.GetRequiredService<ProfileStore>(), provider.GetRequiredService<ILoggerFactory>()))
+            .AddSingleton<ConnectionTester>()
+            .AddSingleton<ThemeService>()
+            .AddTransient<MainWindow>()
+            .BuildServiceProvider();
+
+        _services.GetRequiredService<ThemeService>().Apply(ThemePreference.System);
+
+        MainWindow main = _services.GetRequiredService<MainWindow>();
+        MainWindow = main;
+        main.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _services?.Dispose();
+        base.OnExit(e);
+    }
+}

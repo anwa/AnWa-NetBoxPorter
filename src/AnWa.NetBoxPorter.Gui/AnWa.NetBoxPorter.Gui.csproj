@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WPF GUI on .NET 11, because the AnWa-Soft design library targets net11.0-windows; it uses the .NET 10 Core. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>NetBoxPorter</AssemblyName>
+    <RootNamespace>AnWa.NetBoxPorter.Gui</RootNamespace>
+    <ApplicationIcon>Resources/AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AnWaSoft.Design.Wpf" />
+    <PackageReference Include="MaterialDesignThemes" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF projects do not import System.IO implicitly. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnWa.NetBoxPorter.Core\AnWa.NetBoxPorter.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources/AppIcon.ico" />
+    <None Remove="Resources/AppIcon.png;Resources/AppIcon.svg" />
+  </ItemGroup>
+</Project>
