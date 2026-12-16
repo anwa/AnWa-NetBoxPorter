@@ -10,6 +10,7 @@ using AnWa.NetBoxPorter.Core.Security;
 
 using AnWaSoft.Design.Wpf.Controls;
 using AnWaSoft.Design.Wpf.Status;
+using AnWaSoft.Design.Wpf.Theming;
 
 using MaterialDesignThemes.Wpf;
 
@@ -25,17 +26,23 @@ public partial class MainWindow : ChromeWindow
     private readonly INetBoxClientFactory _clientFactory;
     private readonly SchemaCache _schemaCache;
     private readonly ILogger<MainWindow> _logger;
+    private readonly ThemeService _theme;
     private CancellationTokenSource? _testCancellation;
+    private ManualWindow? _manual;
 
-    public MainWindow(ProfileStore store, ConnectionTester tester, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger<MainWindow> logger)
+    public MainWindow(ProfileStore store, ConnectionTester tester, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ThemeService theme,
+        ILogger<MainWindow> logger)
     {
         _store = store;
         _tester = tester;
         _clientFactory = clientFactory;
         _schemaCache = schemaCache;
+        _theme = theme;
         _logger = logger;
         InitializeComponent();
         Subtitle = AppVersion.Current;
+        ShowTheme();
+        InputBindings.Add(new KeyBinding(new ActionCommand(OpenManual), Key.F1, ModifierKeys.None));
         Loaded += (_, _) => ReloadProfiles(selectName: null);
         Closing += (_, _) => _testCancellation?.Cancel();
     }
@@ -295,4 +302,55 @@ public partial class MainWindow : ChromeWindow
             grid.Children.Add(value);
         }
     }
+
+    /// <summary>Switches System → Light → Dark → System and saves the choice.</summary>
+    private void OnThemeClick(object sender, RoutedEventArgs e)
+    {
+        ThemePreference next = ThemeService.Next(_theme.Preference);
+        _theme.Apply(next);
+        ShowTheme();
+        try
+        {
+            _store.SaveTheme(next switch
+            {
+                ThemePreference.Light => UiTheme.Light,
+                ThemePreference.Dark => UiTheme.Dark,
+                _ => UiTheme.System,
+            });
+        }
+        catch (ProfileException ex)
+        {
+            MessageDialog.Show(this, ex.Message, "Design nicht gespeichert", StatusKind.Warning);
+        }
+    }
+
+    private void ShowTheme()
+    {
+        ThemeIcon.Kind = ThemeService.IconFor(_theme.Preference);
+        ThemeButton.ToolTip = _theme.Preference switch
+        {
+            ThemePreference.Light => "Design: hell (klicken für dunkel)",
+            ThemePreference.Dark => "Design: dunkel (klicken für Windows-Einstellung)",
+            _ => "Design: wie Windows (klicken für hell)",
+        };
+    }
+
+    private void OnManualClick(object sender, RoutedEventArgs e) => OpenManual();
+
+    /// <summary>Opens the manual, or brings the open one to the front.</summary>
+    private void OpenManual()
+    {
+        if (_manual is { IsLoaded: true })
+        {
+            _manual.Activate();
+            return;
+        }
+
+        _manual = new ManualWindow { Owner = this };
+        _manual.Closed += (_, _) => _manual = null;
+        _manual.Show();
+    }
+
+    private void OnAboutClick(object sender, RoutedEventArgs e) =>
+        new AboutWindow(_store.SettingsFile, _schemaCache.Directory) { Owner = this }.ShowDialog();
 }

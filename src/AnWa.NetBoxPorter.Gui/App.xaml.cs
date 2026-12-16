@@ -40,7 +40,13 @@ public partial class App : Application
             .AddTransient<MainWindow>()
             .BuildServiceProvider();
 
-        _services.GetRequiredService<ThemeService>().Apply(ThemePreference.System);
+        // Apply the saved theme before the first window is shown.
+        _services.GetRequiredService<ThemeService>().Apply(_services.GetRequiredService<ProfileStore>().LoadTheme() switch
+        {
+            UiTheme.Light => ThemePreference.Light,
+            UiTheme.Dark => ThemePreference.Dark,
+            _ => ThemePreference.System,
+        });
 
         MainWindow main = _services.GetRequiredService<MainWindow>();
         MainWindow = main;

@@ -67,7 +67,7 @@ Before such a component of a device or module that this import created is create
 
 ### Selection
 
-In the import window, every object that the plan creates or updates can be selected or deselected; all of them are selected at first. Objects that are not selected are not written and are reported as skipped with "Nicht ausgewählt". An object refers to new objects of the import by their ID in the target, which only exists once they are created, so the selection keeps them together: selecting an object also selects the new objects it refers to (also in fields of the second step), and deselecting a new object also deselects every object that refers to it. Objects that already exist in the target are referred to by their existing ID and are not affected. The command line always writes all objects of the plan.
+In the import window, the object types of the loaded files are checked first: only checked types are planned, and a reference to an object of an unchecked type is resolved in the target only. Then every object that the plan creates or updates can be selected or deselected; all of them are selected at first. Objects that are not selected are not written and are reported as skipped with "Nicht ausgewählt". An object refers to new objects of the import by their ID in the target, which only exists once they are created, so the selection keeps them together: selecting an object also selects the new objects it refers to (also in fields of the second step), and deselecting a new object also deselects every object that refers to it. Objects that already exist in the target are referred to by their existing ID and are not affected. The command line always writes all objects of the plan.
 
 ### Errors
 

@@ -91,6 +91,33 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
     }
 
+    /// <summary>The colour theme of the Windows application; <see cref="UiTheme.System"/> when none is saved or the file cannot be read.</summary>
+    public UiTheme LoadTheme()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                return ReadDocument().Theme;
+            }
+            catch (ProfileException)
+            {
+                return UiTheme.System;
+            }
+        }
+    }
+
+    /// <summary>Saves the colour theme of the Windows application; the profiles stay as they are.</summary>
+    public void SaveTheme(UiTheme theme)
+    {
+        lock (_lock)
+        {
+            SettingsDocument document = ReadDocument();
+            document.Theme = theme;
+            WriteDocument(document);
+        }
+    }
+
     /// <summary>Decrypts the token of a profile for a connection.</summary>
     public ApiToken UnprotectToken(ConnectionProfile profile)
     {
@@ -220,6 +247,8 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
     private sealed class SettingsDocument
     {
         public int FormatVersion { get; set; } = CurrentFormatVersion;
+
+        public UiTheme Theme { get; set; }
 
         public List<StoredProfile> Profiles { get; set; } = [];
     }

@@ -35,6 +35,21 @@ public sealed class ImportSourceTests : IDisposable
     }
 
     [Fact]
+    public void OnlyKeepsTheFilesAndTheObjectsOfTheGivenTypes()
+    {
+        string sites = _temp.File("sites.yaml"), tags = _temp.File("tags.yaml");
+        ExportFileWriter.Write(Document("dcim.site", """{"$id": 1, "slug": "a"}"""), sites, ExportFormat.Yaml);
+        ExportFileWriter.Write(Document("extras.tag", """{"$id": 1, "slug": "core"}"""), tags, ExportFormat.Yaml);
+        ImportSet set = ImportSource.Load([sites, tags]);
+
+        ImportSet only = set.Only(["extras.tag", "dcim.device"]);
+
+        Assert.Equal(set.Files, only.Files);
+        Assert.Equal(["extras.tag"], only.Objects.Keys);
+        Assert.Equal(2, set.ObjectCount);
+    }
+
+    [Fact]
     public void TheSameObjectInTwoFilesIsReadOnce()
     {
         string a = _temp.File("a.yaml"), b = _temp.File("b.json");

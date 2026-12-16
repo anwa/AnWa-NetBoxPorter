@@ -3,12 +3,13 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
+                 xmlns:local="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
                  Style="{StaticResource AppWindow}"
                  WindowStartupLocation="CenterOwner"
-                 Width="1100"
-                 Height="760"
-                 MinWidth="800"
-                 MinHeight="520">
+                 Width="1280"
+                 Height="840"
+                 MinWidth="960"
+                 MinHeight="600">
     <aw:ChromeWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </aw:ChromeWindow.Resources>
@@ -23,7 +24,8 @@
                             ToolTip="Das Ergebnis jedes Objekts als JSON-Datei speichern" />
                     <Button Content="Schließen" Click="OnCloseClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
-                    <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" Margin="0,0,8,0" />
+                    <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" Margin="0,0,8,0" IsEnabled="False"
+                            ToolTip="Die gewählten Objekttypen mit dem Ziel vergleichen; dabei wird nichts geändert" />
                     <Button x:Name="ApplyButton" Content="Übernehmen" Click="OnApplyClick" MinWidth="120" IsEnabled="False"
                             ToolTip="Den Plan im Ziel ausführen" />
                 </StackPanel>
@@ -42,37 +44,82 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Source and mode -->
+                <!-- Source file -->
                 <materialDesign:Card Grid.Row="0" Style="{StaticResource AnWaSoft.Card}">
                     <StackPanel>
-                        <TextBlock Text="Import" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
-                        <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
-                                   Text="Der Plan vergleicht die Exportdatei mit dem Ziel und zeigt, was angelegt, geändert oder übersprungen würde; dabei wird nichts geändert. Erst „Übernehmen“ schreibt den Plan ins Ziel. Gelöscht wird nie etwas." />
-                        <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="Exportdatei laden" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <DockPanel Margin="0,4,0,0">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
-                                <Button Content="Datei …" Click="OnBrowseFileClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="8,0,8,0" />
-                                <Button Content="Ordner …" Click="OnBrowseFolderClick" Style="{StaticResource MaterialDesignOutlinedButton}" />
+                                <Button Content="Datei …" Click="OnBrowseFileClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="8,0,8,0"
+                                        ToolTip="Eine Exportdatei wählen und laden" />
+                                <Button Content="Ordner …" Click="OnBrowseFolderClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"
+                                        ToolTip="Einen Ordner mit Exportdateien wählen und laden" />
+                                <Button x:Name="LoadButton" Content="Laden" Click="OnLoadClick"
+                                        ToolTip="Die Datei oder den Ordner im Feld laden" />
                             </StackPanel>
                             <TextBox x:Name="SourceBox"
                                      materialDesign:HintAssist.Hint="Exportdatei oder Ordner mit Exportdateien"
                                      Style="{StaticResource MaterialDesignFloatingHintTextBox}"
-                                     TextChanged="OnInputChanged"
+                                     TextChanged="OnSourceChanged"
                                      AutomationProperties.Name="Quelle" />
                         </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <RadioButton x:Name="UpsertRadio" Content="Neue anlegen und vorhandene ändern" IsChecked="True" GroupName="Mode" Margin="0,0,24,0"
-                                         Checked="OnInputChanged" />
-                            <RadioButton x:Name="CreateOnlyRadio" Content="Nur neue anlegen" GroupName="Mode" Margin="0,0,24,0" Checked="OnInputChanged" />
-                            <RadioButton x:Name="UpdateOnlyRadio" Content="Nur vorhandene ändern" GroupName="Mode" Checked="OnInputChanged" />
-                        </StackPanel>
-                        <CheckBox x:Name="SkipErrorsCheck" Content="Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" Margin="0,12,0,0"
-                                  Checked="OnSkipErrorsChanged" Unchecked="OnSkipErrorsChanged" />
+                        <TextBlock x:Name="SourceInfo" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Die geladenen Objekttypen erscheinen links; im Ziel wird erst mit „Übernehmen“ etwas geändert, gelöscht wird nie etwas." />
                     </StackPanel>
                 </materialDesign:Card>
 
-                <!-- Result -->
-                <materialDesign:Card Grid.Row="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                <!-- Object types of the loaded files -->
+                <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
                     <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Endpunkte" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <TextBlock x:Name="TypeInfo" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                                   Text="Noch keine Exportdatei geladen." />
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="TypesAllButton" Content="Alle" Click="OnTypesAllClick" IsEnabled="False"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" ToolTip="Alle Objekttypen importieren" />
+                            <Button x:Name="TypesNoneButton" Content="Keine" Click="OnTypesNoneClick" IsEnabled="False"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" ToolTip="Keinen Objekttyp importieren" />
+                        </StackPanel>
+                        <TreeView x:Name="TypeTree" AutomationProperties.Name="Endpunkte">
+                            <TreeView.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                </Style>
+                            </TreeView.ItemContainerStyle>
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate DataType="{x:Type local:ImportTypeNode}" ItemsSource="{Binding Children}">
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False" AutomationProperties.Name="{Binding Label}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource AnWaSoft.Text.Muted}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                    </DockPanel>
+                </materialDesign:Card>
+
+                <!-- Mode, plan and result -->
+                <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Import" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                            <RadioButton x:Name="UpsertRadio" Content="Neue anlegen und vorhandene ändern" IsChecked="True" GroupName="Mode" Margin="0,0,24,4"
+                                         Checked="OnInputChanged" />
+                            <RadioButton x:Name="CreateOnlyRadio" Content="Nur neue anlegen" GroupName="Mode" Margin="0,0,24,4" Checked="OnInputChanged" />
+                            <RadioButton x:Name="UpdateOnlyRadio" Content="Nur vorhandene ändern" GroupName="Mode" Margin="0,0,0,4" Checked="OnInputChanged" />
+                        </WrapPanel>
+                        <CheckBox x:Name="SkipErrorsCheck" DockPanel.Dock="Top" Content="Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" Margin="0,8,0,0"
+                                  Checked="OnSkipErrorsChanged" Unchecked="OnSkipErrorsChanged" />
+                        <Separator DockPanel.Dock="Top" Margin="0,12,0,4" />
                         <DockPanel DockPanel.Dock="Top">
                             <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom"
                                         Margin="16,0,0,0" Visibility="Collapsed">
@@ -88,7 +135,7 @@
                                 <ComboBoxItem Content="Nur Fehler" />
                                 <ComboBoxItem Content="Alle Objekte" />
                             </ComboBox>
-                            <TextBlock x:Name="ResultCardTitle" Text="Plan" Style="{StaticResource AnWaSoft.Text.CardTitle}" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="ResultCardTitle" Text="Plan" Style="{StaticResource AnWaSoft.Text.SectionLabel}" VerticalAlignment="Bottom" />
                         </DockPanel>
 
                         <Border x:Name="ResultBanner" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.StatusBanner}" Visibility="Collapsed" Margin="0,12,0,0">
@@ -158,6 +205,7 @@
                         </DataGrid>
                     </DockPanel>
                 </materialDesign:Card>
+                </Grid>
             </Grid>
         </Grid>
     </DockPanel>

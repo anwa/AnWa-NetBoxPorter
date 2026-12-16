@@ -16,6 +16,23 @@ public sealed class ImportSet
     public SortedDictionary<string, List<JsonObject>> Objects { get; } = new(StringComparer.Ordinal);
 
     public int ObjectCount => Objects.Values.Sum(list => list.Count);
+
+    /// <summary>The same files with only the objects of the given types.</summary>
+    public ImportSet Only(IEnumerable<string> types)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        var set = new ImportSet();
+        set.Files.AddRange(Files);
+        foreach (string type in types.Distinct(StringComparer.Ordinal))
+        {
+            if (Objects.TryGetValue(type, out List<JsonObject>? objects))
+            {
+                set.Objects[type] = objects;
+            }
+        }
+
+        return set;
+    }
 }
 
 /// <summary>Reads export files and folders for an import.</summary>

@@ -23,6 +23,30 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheThemeIsSavedWithoutTouchingTheProfiles()
+    {
+        ProfileStore store = CreateStore();
+        Assert.Equal(UiTheme.System, store.LoadTheme());
+        store.Add(new ProfileDraft("lab", "https://netbox.lab.local/"), TestTokens.V2);
+
+        store.SaveTheme(UiTheme.Dark);
+
+        Assert.Equal(UiTheme.Dark, CreateStore().LoadTheme());
+        Assert.Equal("lab", Assert.Single(CreateStore().Load()).Name);
+        Assert.Contains("\"theme\": \"dark\"", File.ReadAllText(store.SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnreadableFileMeansTheSystemTheme()
+    {
+        ProfileStore store = CreateStore();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.SettingsFile)!);
+        File.WriteAllText(store.SettingsFile, "{ not json");
+
+        Assert.Equal(UiTheme.System, store.LoadTheme());
+    }
+
+    [Fact]
     public void AddedProfileIsStoredAndReloaded()
     {
         ProfileStore store = CreateStore();
