@@ -78,6 +78,9 @@ public sealed class PlanEntry(string type, long sourceId, string label, JsonObje
     /// <summary>Objects of the import that must be written before this one (its references, without the deferred fields).</summary>
     internal HashSet<PlanEntry> DependsOn { get; } = [];
 
+    /// <summary>Objects of the import that are created and that this object refers to, also in deferred fields: without them it cannot be written.</summary>
+    internal HashSet<PlanEntry> Requires { get; } = [];
+
     internal void Fail(string message)
     {
         Action = PlanAction.Error;

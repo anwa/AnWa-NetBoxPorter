@@ -35,6 +35,9 @@ public sealed class ApplyEntry(PlanEntry plan)
 
     internal bool SecondStepDone { get; set; }
 
+    /// <summary>The plan would write the object, but it was not selected.</summary>
+    public bool NotSelected { get; internal set; }
+
     internal void Fail(string message)
     {
         Outcome = ApplyOutcome.Failed;

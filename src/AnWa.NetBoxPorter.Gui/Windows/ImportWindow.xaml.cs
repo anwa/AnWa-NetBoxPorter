@@ -19,9 +19,6 @@ using Microsoft.Win32;
 
 namespace AnWa.NetBoxPorter.Gui.Windows;
 
-/// <summary>One row of the plan table.</summary>
-public sealed record PlanRow(string Step, string Action, string Type, string Label, string Details, PlanAction Kind);
-
 /// <summary>
 /// Import into one profile (the target): source file or folder, mode, the plan as a table, and "Übernehmen" to apply
 /// it. Reading, schema loading, planning and applying run on the thread pool; results are shown on the UI thread.
@@ -38,6 +35,8 @@ public partial class ImportWindow : ChromeWindow
     private SchemaCatalog? _catalog;
     private IReadOnlyList<ImportFile> _files = [];
     private ImportResult? _result;
+    private PlanSelection? _selection;
+    private Dictionary<PlanEntry, PlanRow> _rowsByEntry = [];
 
     public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
     {
@@ -154,21 +153,92 @@ public partial class ImportWindow : ChromeWindow
             e.Type,
             e.Label,
             PlanText.Details(e),
-            e.Action)).ToList();
+            e.Action,
+            e,
+            PlanSelection.IsSelectable(e),
+            PlanSelection.IsSelectable(e))
+        { SelectionChanged = OnRowSelectionChanged }).ToList();
+        _rowsByEntry = _rows.Where(r => r.Entry is not null).ToDictionary(r => r.Entry!);
         ApplyFilter();
+    }
+
+    /// <summary>The user checked or unchecked a row: the selection adds or removes the objects that belong to it.</summary>
+    private void OnRowSelectionChanged(PlanRow row, bool selected)
+    {
+        if (_selection is null || _work is not null || row.Entry is not { } entry)
+        {
+            row.Show(!selected);
+            return;
+        }
+
+        IReadOnlyList<PlanEntry> changed = _selection.Set(entry, selected);
+        foreach (PlanEntry other in changed.Skip(1))
+        {
+            _rowsByEntry[other].Show(selected);
+        }
+
+        string also = changed.Count <= 1 ? string.Empty
+            : selected ? $" {changed.Count - 1:N0} weitere Objekte, die „{entry.Label}“ braucht, wurden mit ausgewählt."
+            : $" {changed.Count - 1:N0} weitere Objekte, die „{entry.Label}“ brauchen, wurden mit abgewählt.";
+        ShowSelection(also);
+    }
+
+    private void OnSelectAllClick(object sender, RoutedEventArgs e) => SetAll(true);
+
+    private void OnSelectNoneClick(object sender, RoutedEventArgs e) => SetAll(false);
+
+    private void SetAll(bool selected)
+    {
+        if (_selection is null || _work is not null)
+        {
+            return;
+        }
+
+        if (selected)
+        {
+            _selection.SelectAll();
+        }
+        else
+        {
+            _selection.SelectNone();
+        }
+
+        foreach (PlanRow row in _rows.Where(r => r.Selectable))
+        {
+            row.Show(selected);
+        }
+
+        ShowSelection(string.Empty);
+    }
+
+    private void ShowSelection(string extra)
+    {
+        if (_selection is null)
+        {
+            SelectionText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        SelectionText.Text = $"{_selection.Count:N0} von {_selection.SelectableCount:N0} Objekten ausgewählt: "
+            + $"{_selection.CountOf(PlanAction.Create):N0} anlegen, {_selection.CountOf(PlanAction.Update):N0} ändern. "
+            + "Neue Objekte werden immer mit den neuen Objekten übernommen, auf die sie verweisen." + extra;
+        SelectionText.Visibility = Visibility.Visible;
+        UpdateApplyButton();
     }
 
     private async void OnApplyClick(object sender, RoutedEventArgs e)
     {
-        if (_work is not null || _plan is not { } plan || _catalog is not { } catalog)
+        if (_work is not null || _plan is not { } plan || _catalog is not { } catalog || _selection is not { } selection)
         {
             return;
         }
 
         bool skipErrors = SkipErrorsCheck.IsChecked == true;
         string errors = plan.HasErrors ? $" {plan.Count(PlanAction.Error):N0} Objekte mit Fehlern werden ausgelassen." : string.Empty;
+        int left = selection.SelectableCount - selection.Count;
+        string unselected = left == 0 ? string.Empty : $" {left:N0} nicht ausgewählte Objekte werden übersprungen.";
         if (!MessageDialog.Confirm(this,
-                $"{plan.Count(PlanAction.Create):N0} Objekte anlegen und {plan.Count(PlanAction.Update):N0} ändern in „{_profile.Name}“?{errors}",
+                $"{selection.CountOf(PlanAction.Create):N0} Objekte anlegen und {selection.CountOf(PlanAction.Update):N0} ändern in „{_profile.Name}“?{unselected}{errors}",
                 "Import übernehmen", "Übernehmen", "Abbrechen", StatusKind.Warning))
         {
             return;
@@ -186,7 +256,7 @@ public partial class ImportWindow : ChromeWindow
             ImportResult result = await Task.Run(async () =>
             {
                 using NetBoxClient client = _clientFactory.Create(_profile);
-                return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellation.Token).ConfigureAwait(false);
+                return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellation.Token, selection: selection).ConfigureAwait(false);
             }, CancellationToken.None);
 
             ShowResult(result);
@@ -288,6 +358,19 @@ public partial class ImportWindow : ChromeWindow
     {
         _plan = plan;
         _catalog = catalog;
+        _selection = plan is null ? null : new PlanSelection(plan);
+        bool choosing = _selection is { SelectableCount: > 0 };
+        SelectColumn.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
+        SelectionPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
+        if (choosing)
+        {
+            ShowSelection(string.Empty);
+        }
+        else
+        {
+            SelectionText.Visibility = Visibility.Collapsed;
+        }
+
         UpdateApplyButton();
     }
 
@@ -299,7 +382,7 @@ public partial class ImportWindow : ChromeWindow
         }
 
         ApplyButton.IsEnabled = _work is null && _plan is { } plan
-            && plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update) > 0
+            && _selection is { Count: > 0 }
             && (!plan.HasErrors || SkipErrorsCheck.IsChecked == true);
     }
 

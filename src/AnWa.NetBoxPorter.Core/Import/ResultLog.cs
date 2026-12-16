@@ -74,6 +74,7 @@ public static class ResultLog
                 ["outcome"] = OutcomeName(e.Outcome),
                 ["targetId"] = e.TargetId,
                 ["adopted"] = e.Adopted,
+                ["notSelected"] = e.NotSelected,
                 ["changes"] = new JsonArray(e.Plan.Changes.Select(c => (JsonNode)new JsonObject
                 {
                     ["field"] = c.Field,
