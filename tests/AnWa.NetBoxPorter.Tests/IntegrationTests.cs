@@ -90,4 +90,35 @@ public sealed class IntegrationTests : IDisposable
         Assert.All(plan.Entries, e => Assert.True(e.Action == AnWa.NetBoxPorter.Core.Import.PlanAction.Unchanged,
             $"{e.Type} {e.Label}: {e.Action} {AnWa.NetBoxPorter.Core.Import.PlanText.Details(e)}"));
     }
+
+    [Fact]
+    public async Task ApplyWritesTheImportAndAPlanAfterwardsFindsNothingToDo()
+    {
+        (ProfileStore store, ConnectionProfile profile) = Profile();
+        using NetBoxClient client = new NetBoxClientFactory(store).Create(profile);
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        SchemaLoadResult loaded = await new SchemaCache(_temp.File("cache")).LoadAsync(client, refresh: false, cancellation);
+        string stamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        string file = _temp.File("apply.json");
+        File.WriteAllText(file, $$$"""
+            {"format": "anwa-netboxporter", "formatVersion": 1, "tool": {"name": "AnWa NetBoxPorter", "version": "0.5.0"},
+             "source": {"profile": "integration-test", "netboxVersion": "4.7.7"}, "exportedAt": "2026-12-16T12:00:00+01:00",
+             "selection": [], "filters": [],
+             "objects": {
+               "extras.tag": [{"$id": 1, "name": "porter-it", "slug": "porter-it", "color": "9e9e9e", "description": "{{{stamp}}}"}],
+               "dcim.site": [{"$id": 1, "name": "Porter IT", "slug": "porter-it", "status": "active", "description": "{{{stamp}}}", "tags": ["porter-it"]}]
+             }
+            }
+            """);
+        var importSet = AnWa.NetBoxPorter.Core.Import.ImportSource.Load([file]);
+        var planner = new AnWa.NetBoxPorter.Core.Import.ImportPlanner(client, loaded.Catalog);
+
+        var plan = await planner.PlanAsync(importSet, AnWa.NetBoxPorter.Core.Import.ImportMode.Upsert, cancellationToken: cancellation);
+        Assert.False(plan.HasErrors);
+        var result = await new AnWa.NetBoxPorter.Core.Import.ImportApplier(client, loaded.Catalog).ApplyAsync(plan, cancellationToken: cancellation);
+        Assert.False(result.HasFailures, string.Join("; ", result.Entries.SelectMany(e => e.Messages)));
+
+        var again = await planner.PlanAsync(AnWa.NetBoxPorter.Core.Import.ImportSource.Load([file]), AnWa.NetBoxPorter.Core.Import.ImportMode.Upsert, cancellationToken: cancellation);
+        Assert.All(again.Entries, e => Assert.Equal(AnWa.NetBoxPorter.Core.Import.PlanAction.Unchanged, e.Action));
+    }
 }

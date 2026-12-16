@@ -17,7 +17,9 @@
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" Visibility="Collapsed" />
                     <Button Content="Schließen" Click="OnCloseClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
-                    <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" />
+                    <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" Margin="0,0,8,0" />
+                    <Button x:Name="ApplyButton" Content="Übernehmen" Click="OnApplyClick" MinWidth="120" IsEnabled="False"
+                            ToolTip="Den Plan im Ziel ausführen" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ProgressBar x:Name="Progress" Width="160" Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center" IsIndeterminate="True" />
@@ -37,9 +39,9 @@
                 <!-- Source and mode -->
                 <materialDesign:Card Grid.Row="0" Style="{StaticResource AnWaSoft.Card}">
                     <StackPanel>
-                        <TextBlock Text="Import planen" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <TextBlock Text="Import" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
                         <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
-                                   Text="Der Plan vergleicht die Exportdatei mit dem Ziel und zeigt, was angelegt, geändert oder übersprungen würde. Im Ziel wird nichts geändert." />
+                                   Text="Der Plan vergleicht die Exportdatei mit dem Ziel und zeigt, was angelegt, geändert oder übersprungen würde; dabei wird nichts geändert. Erst „Übernehmen“ schreibt den Plan ins Ziel. Gelöscht wird nie etwas." />
                         <DockPanel Margin="0,0,0,8">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
                                 <Button Content="Datei …" Click="OnBrowseFileClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="8,0,8,0" />
@@ -48,13 +50,17 @@
                             <TextBox x:Name="SourceBox"
                                      materialDesign:HintAssist.Hint="Exportdatei oder Ordner mit Exportdateien"
                                      Style="{StaticResource MaterialDesignFloatingHintTextBox}"
+                                     TextChanged="OnInputChanged"
                                      AutomationProperties.Name="Quelle" />
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <RadioButton x:Name="UpsertRadio" Content="Neue anlegen und vorhandene ändern" IsChecked="True" GroupName="Mode" Margin="0,0,24,0" />
-                            <RadioButton x:Name="CreateOnlyRadio" Content="Nur neue anlegen" GroupName="Mode" Margin="0,0,24,0" />
-                            <RadioButton x:Name="UpdateOnlyRadio" Content="Nur vorhandene ändern" GroupName="Mode" />
+                            <RadioButton x:Name="UpsertRadio" Content="Neue anlegen und vorhandene ändern" IsChecked="True" GroupName="Mode" Margin="0,0,24,0"
+                                         Checked="OnInputChanged" />
+                            <RadioButton x:Name="CreateOnlyRadio" Content="Nur neue anlegen" GroupName="Mode" Margin="0,0,24,0" Checked="OnInputChanged" />
+                            <RadioButton x:Name="UpdateOnlyRadio" Content="Nur vorhandene ändern" GroupName="Mode" Checked="OnInputChanged" />
                         </StackPanel>
+                        <CheckBox x:Name="SkipErrorsCheck" Content="Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" Margin="0,12,0,0"
+                                  Checked="OnSkipErrorsChanged" Unchecked="OnSkipErrorsChanged" />
                     </StackPanel>
                 </materialDesign:Card>
 
@@ -69,7 +75,7 @@
                                 <ComboBoxItem Content="Nur Fehler" />
                                 <ComboBoxItem Content="Alle Objekte" />
                             </ComboBox>
-                            <TextBlock Text="Plan" Style="{StaticResource AnWaSoft.Text.CardTitle}" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="ResultCardTitle" Text="Plan" Style="{StaticResource AnWaSoft.Text.CardTitle}" VerticalAlignment="Bottom" />
                         </DockPanel>
 
                         <Border x:Name="ResultBanner" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.StatusBanner}" Visibility="Collapsed" Margin="0,12,0,0">
@@ -106,7 +112,7 @@
                                   AutomationProperties.Name="Plan">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Schritt" Binding="{Binding Step}" Width="84" />
-                                <DataGridTextColumn Header="Aktion" Binding="{Binding Action}" Width="110" />
+                                <DataGridTextColumn x:Name="ActionColumn" Header="Aktion" Binding="{Binding Action}" Width="130" />
                                 <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="170" />
                                 <DataGridTextColumn Header="Objekt" Binding="{Binding Label}" Width="260">
                                     <DataGridTextColumn.ElementStyle>

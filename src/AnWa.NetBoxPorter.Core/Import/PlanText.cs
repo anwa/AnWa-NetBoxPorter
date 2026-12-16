@@ -18,6 +18,16 @@ public static class PlanText
         _ => "Fehler",
     };
 
+    public static string Outcome(ApplyOutcome outcome) => outcome switch
+    {
+        ApplyOutcome.Created => "Angelegt",
+        ApplyOutcome.Updated => "Geändert",
+        ApplyOutcome.Unchanged => "Unverändert",
+        ApplyOutcome.Skipped => "Übersprungen",
+        ApplyOutcome.Failed => "Fehlgeschlagen",
+        _ => "Nicht ausgeführt",
+    };
+
     /// <summary>A field value for people: references by their key, lists in brackets, strings without quotes.</summary>
     public static string Value(JsonNode? node) => node switch
     {

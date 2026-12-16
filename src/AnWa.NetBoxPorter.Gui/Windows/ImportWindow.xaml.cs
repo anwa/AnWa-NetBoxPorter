@@ -23,8 +23,8 @@ namespace AnWa.NetBoxPorter.Gui.Windows;
 public sealed record PlanRow(string Step, string Action, string Type, string Label, string Details, PlanAction Kind);
 
 /// <summary>
-/// Import plan into one profile (the target): source file or folder, mode, and the plan as a table. Reading, schema
-/// loading and planning run on the thread pool; the result is shown on the UI thread. Nothing is written to the target.
+/// Import into one profile (the target): source file or folder, mode, the plan as a table, and "Übernehmen" to apply
+/// it. Reading, schema loading, planning and applying run on the thread pool; results are shown on the UI thread.
 /// </summary>
 public partial class ImportWindow : ChromeWindow
 {
@@ -34,6 +34,8 @@ public partial class ImportWindow : ChromeWindow
     private readonly ILogger _logger;
     private CancellationTokenSource? _work;
     private List<PlanRow> _rows = [];
+    private ImportPlan? _plan;
+    private SchemaCatalog? _catalog;
 
     public ImportWindow(ConnectionProfile profile, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ILogger logger)
     {
@@ -68,11 +70,14 @@ public partial class ImportWindow : ChromeWindow
         ImportMode mode = Mode;
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
+        SetPlan(null, null);
         SetBusy(true);
         ResultBanner.Visibility = Visibility.Collapsed;
         WarningList.ItemsSource = null;
         _rows = [];
         EntryGrid.ItemsSource = null;
+        ResultCardTitle.Text = "Plan";
+        ActionColumn.Header = "Aktion";
         ProgressText.Text = "Dateien werden gelesen …";
 
         // Progress<T> is created on the UI thread and posts its reports back to it.
@@ -85,16 +90,17 @@ public partial class ImportWindow : ChromeWindow
 
         try
         {
-            (ImportSet set, ImportPlan plan) = await Task.Run(async () =>
+            (ImportSet set, ImportPlan plan, SchemaCatalog catalog) = await Task.Run(async () =>
             {
                 ImportSet input = ImportSource.Load([source]);
                 using NetBoxClient client = _clientFactory.Create(_profile);
                 SchemaLoadResult loaded = await _schemaCache.LoadAsync(client, refresh: false, cancellation.Token).ConfigureAwait(false);
                 ImportPlan planned = await new ImportPlanner(client, loaded.Catalog).PlanAsync(input, mode, progress, cancellation.Token).ConfigureAwait(false);
-                return (input, planned);
+                return (input, planned, loaded.Catalog);
             }, cancellation.Token);
 
             ShowPlan(set, plan);
+            SetPlan(plan, catalog);
         }
         catch (OperationCanceledException)
         {
@@ -124,7 +130,10 @@ public partial class ImportWindow : ChromeWindow
         string deferred = plan.DeferredCount == 0 ? string.Empty
             : $" {plan.DeferredCount:N0} {(plan.DeferredCount == 1 ? "Objekt bekommt" : "Objekte bekommen")} Verweise in einem zweiten Schritt.";
         string sources = string.Join(", ", set.Files.Select(f => f.Header.SourceProfile).Distinct(StringComparer.Ordinal));
-        string message = $"{set.ObjectCount:N0} Objekte aus {sources}: {counts}.{deferred} Im Ziel wurde nichts geändert; das Übernehmen folgt in Version 0.5.";
+        string next = plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update) == 0 ? " Es gibt nichts zu übernehmen."
+            : plan.HasErrors ? " Übernehmen ist erst möglich, wenn die Fehler behoben sind oder die fehlerfreien Objekte übernommen werden sollen."
+            : " Im Ziel wurde noch nichts geändert.";
+        string message = $"{set.ObjectCount:N0} Objekte aus {sources}: {counts}.{deferred}{next}";
         if (plan.HasErrors)
         {
             ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Plan mit Fehlern", message);
@@ -144,6 +153,126 @@ public partial class ImportWindow : ChromeWindow
             e.Action)).ToList();
         ApplyFilter();
     }
+
+    private async void OnApplyClick(object sender, RoutedEventArgs e)
+    {
+        if (_work is not null || _plan is not { } plan || _catalog is not { } catalog)
+        {
+            return;
+        }
+
+        bool skipErrors = SkipErrorsCheck.IsChecked == true;
+        string errors = plan.HasErrors ? $" {plan.Count(PlanAction.Error):N0} Objekte mit Fehlern werden ausgelassen." : string.Empty;
+        if (!MessageDialog.Confirm(this,
+                $"{plan.Count(PlanAction.Create):N0} Objekte anlegen und {plan.Count(PlanAction.Update):N0} ändern in „{_profile.Name}“?{errors}",
+                "Import übernehmen", "Übernehmen", "Abbrechen", StatusKind.Warning))
+        {
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _work = cancellation;
+        SetPlan(null, null);
+        SetBusy(true);
+        ProgressText.Text = "Import läuft …";
+        var progress = new Progress<ApplyProgress>(p => ProgressText.Text = $"Schritt {p.Step}: {p.Done + 1:N0}/{p.Total:N0} {p.Type}");
+
+        try
+        {
+            ImportResult result = await Task.Run(async () =>
+            {
+                using NetBoxClient client = _clientFactory.Create(_profile);
+                return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellation.Token).ConfigureAwait(false);
+            }, CancellationToken.None);
+
+            ShowResult(result);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import nicht ausgeführt", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Import failed unexpectedly");
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+        }
+        finally
+        {
+            _work = null;
+            SetBusy(false);
+            ProgressText.Text = string.Empty;
+        }
+    }
+
+    private void ShowResult(ImportResult result)
+    {
+        string counts = $"{result.Count(ApplyOutcome.Created):N0} angelegt, {result.Count(ApplyOutcome.Updated):N0} geändert, "
+            + $"{result.Count(ApplyOutcome.Failed):N0} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun):N0} nicht ausgeführt.";
+        if (result.AbortReason is { } reason)
+        {
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import vorzeitig beendet", $"{reason} {counts}");
+        }
+        else if (result.Cancelled)
+        {
+            ShowBanner(StatusKind.Warning, PackIconKind.CancelOutline, "Import abgebrochen", counts);
+        }
+        else if (result.HasFailures)
+        {
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import mit Fehlern", counts);
+        }
+        else
+        {
+            ShowBanner(StatusKind.Ok, PackIconKind.CheckCircle, "Import übernommen", counts);
+        }
+
+        ResultCardTitle.Text = "Ergebnis";
+        ActionColumn.Header = "Ergebnis";
+        _rows = result.Entries.Select(e => new PlanRow(
+            e.Plan.Step == 0 ? string.Empty : e.Plan.Step.ToString(CultureInfo.CurrentCulture),
+            PlanText.Outcome(e.Outcome),
+            e.Plan.Type,
+            e.Plan.Label,
+            string.Join(Environment.NewLine, (e.TargetId is { } id ? [$"ID {id.ToString(CultureInfo.CurrentCulture)}"] : Array.Empty<string>()).Concat(e.Messages)),
+            e.Outcome switch
+            {
+                ApplyOutcome.Created => PlanAction.Create,
+                ApplyOutcome.Updated => PlanAction.Update,
+                ApplyOutcome.Unchanged => PlanAction.Unchanged,
+                ApplyOutcome.Skipped => PlanAction.Skip,
+                _ => PlanAction.Error,
+            })).ToList();
+        ApplyFilter();
+    }
+
+    private void SetPlan(ImportPlan? plan, SchemaCatalog? catalog)
+    {
+        _plan = plan;
+        _catalog = catalog;
+        UpdateApplyButton();
+    }
+
+    private void UpdateApplyButton()
+    {
+        if (ApplyButton is null)
+        {
+            return;
+        }
+
+        ApplyButton.IsEnabled = _work is null && _plan is { } plan
+            && plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update) > 0
+            && (!plan.HasErrors || SkipErrorsCheck.IsChecked == true);
+    }
+
+    /// <summary>A plan belongs to its source and mode; when they change, it has to be made again.</summary>
+    private void OnInputChanged(object sender, RoutedEventArgs e)
+    {
+        if (_work is null && _plan is not null)
+        {
+            SetPlan(null, null);
+        }
+    }
+
+    private void OnSkipErrorsChanged(object sender, RoutedEventArgs e) => UpdateApplyButton();
 
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e) => ApplyFilter();
 
@@ -221,6 +350,11 @@ public partial class ImportWindow : ChromeWindow
     {
         PlanButton.IsEnabled = !busy;
         SourceBox.IsEnabled = !busy;
+        UpsertRadio.IsEnabled = !busy;
+        CreateOnlyRadio.IsEnabled = !busy;
+        UpdateOnlyRadio.IsEnabled = !busy;
+        SkipErrorsCheck.IsEnabled = !busy;
+        UpdateApplyButton();
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }

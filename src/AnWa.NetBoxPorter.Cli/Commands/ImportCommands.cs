@@ -10,7 +10,7 @@ using Spectre.Console;
 
 namespace AnWa.NetBoxPorter.Cli.Commands;
 
-/// <summary><c>import</c> plans the import of export files into a target instance (dry run).</summary>
+/// <summary><c>import</c> plans the import of export files into a target instance and, with <c>--apply</c>, carries it out.</summary>
 internal static class ImportCommands
 {
     /// <summary>Errors listed without <c>--details</c>.</summary>
@@ -34,9 +34,12 @@ internal static class ImportCommands
         };
         mode.AcceptOnlyFromAmong("create-only", "upsert", "update-only");
         var details = new Option<bool>("--details") { Description = "Jedes Objekt mit seinen Änderungen zeigen, nicht nur die Zusammenfassung" };
-        var command = new Command("import", "Import in eine NetBox-Instanz planen (Probelauf; es wird nichts geschrieben)")
+        var apply = new Option<bool>("--apply") { Description = "Den Plan im Ziel ausführen; ohne diese Option wird nichts geschrieben" };
+        var yes = new Option<bool>("--yes", "-y") { Description = "Mit --apply ohne Rückfrage ausführen" };
+        var skipErrors = new Option<bool>("--skip-errors") { Description = "Mit --apply die fehlerfreien Objekte übernehmen, auch wenn der Plan Fehler hat" };
+        var command = new Command("import", "Import in eine NetBox-Instanz planen und mit --apply ausführen")
         {
-            profile, input, mode, details, refresh,
+            profile, input, mode, details, apply, yes, skipErrors, refresh,
         };
 
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
@@ -47,11 +50,18 @@ internal static class ImportCommands
                 "update-only" => ImportMode.UpdateOnly,
                 _ => ImportMode.Upsert,
             };
+            bool json = parse.GetValue(host.Json);
+            bool applying = parse.GetValue(apply);
+            if (applying && !parse.GetValue(yes) && (!host.IsInteractive || json))
+            {
+                host.WriteError("--apply ohne Rückfrage nur mit --yes.");
+                return ExitCodes.InvalidUsage;
+            }
+
             ImportSet set = ImportSource.Load(parse.GetValue(input)!);
             ConnectionProfile connection = host.Store.Get(parse.GetValue(profile)!);
             using NetBoxClient client = host.CreateClientFactory(parse.GetValue(host.Verbose)).Create(connection);
             SchemaLoadResult loaded = await host.SchemaCache.LoadAsync(client, parse.GetValue(refresh), cancellationToken).ConfigureAwait(false);
-            bool json = parse.GetValue(host.Json);
             var progress = new SynchronousProgress<ImportProgress>(p =>
             {
                 if (!json && parse.GetValue(host.Verbose))
@@ -67,15 +77,23 @@ internal static class ImportCommands
             });
             ImportPlan plan = await new ImportPlanner(client, loaded.Catalog).PlanAsync(set, importMode, progress, cancellationToken).ConfigureAwait(false);
             int exitCode = plan.HasErrors ? ExitCodes.PlanHasErrors : ExitCodes.Ok;
+            bool skip = parse.GetValue(skipErrors);
+            bool willApply = applying && (!plan.HasErrors || skip);
 
             if (json)
             {
+                ImportResult? result = willApply ? await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, cancellationToken).ConfigureAwait(false) : null;
+                if (result is not null)
+                {
+                    exitCode = result.HasFailures ? ExitCodes.ApplyFailed : ExitCodes.Ok;
+                }
+
                 host.WriteJson(new
                 {
                     profile = connection.Name,
                     netboxVersion = plan.TargetNetBoxVersion,
                     mode = ImportPlanner.ModeName(importMode),
-                    applied = false,
+                    applied = result is not null,
                     files = set.Files.Select(f => new
                     {
                         path = f.Path,
@@ -107,6 +125,30 @@ internal static class ImportCommands
                         deferred = e.Deferred,
                         messages = e.Messages,
                     }),
+                    result = result is null ? null : new
+                    {
+                        cancelled = result.Cancelled,
+                        abortReason = result.AbortReason,
+                        counts = new
+                        {
+                            created = result.Count(ApplyOutcome.Created),
+                            updated = result.Count(ApplyOutcome.Updated),
+                            unchanged = result.Count(ApplyOutcome.Unchanged),
+                            skipped = result.Count(ApplyOutcome.Skipped),
+                            failed = result.Count(ApplyOutcome.Failed),
+                            notRun = result.Count(ApplyOutcome.NotRun),
+                        },
+                        entries = result.Entries.Select(e => new
+                        {
+                            type = e.Plan.Type,
+                            sourceId = e.Plan.SourceId,
+                            label = e.Plan.Label,
+                            outcome = OutcomeName(e.Outcome),
+                            targetId = e.TargetId,
+                            adopted = e.Adopted,
+                            messages = e.Messages,
+                        }),
+                    },
                 });
                 return exitCode;
             }
@@ -175,11 +217,122 @@ internal static class ImportCommands
                 host.Out.MarkupLineInterpolated($"{plan.DeferredCount} {(plan.DeferredCount == 1 ? "Objekt bekommt" : "Objekte bekommen")} Verweise in einem zweiten Schritt, um Zyklen aufzulösen.");
             }
 
-            host.Out.MarkupLine("[grey]Nur ein Plan: im Ziel wurde nichts geändert. Das Übernehmen mit --apply folgt in Version 0.5.[/]");
-            return exitCode;
+            if (!applying)
+            {
+                host.Out.MarkupLine("[grey]Nur ein Plan: im Ziel wurde nichts geändert. Mit --apply wird er ausgeführt.[/]");
+                return exitCode;
+            }
+
+            if (!willApply)
+            {
+                host.WriteError("Der Plan hat Fehler; nichts geändert. Mit --skip-errors werden die fehlerfreien Objekte übernommen.");
+                return exitCode;
+            }
+
+            int writes = plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update);
+            if (writes == 0)
+            {
+                host.Out.MarkupLine("Nichts zu tun: im Ziel ist alles auf dem Stand des Imports.");
+                return ExitCodes.Ok;
+            }
+
+            if (!parse.GetValue(yes) && !host.Out.Confirm(
+                $"{plan.Count(PlanAction.Create)} Objekte anlegen und {plan.Count(PlanAction.Update)} ändern in [bold]{Markup.Escape(connection.Name)}[/]?",
+                defaultValue: false))
+            {
+                host.Out.MarkupLine("Nichts geändert.");
+                return ExitCodes.Ok;
+            }
+
+            ImportResult applied = await ApplyAsync(host, parse, client, loaded.Catalog, plan, skip, cancellationToken).ConfigureAwait(false);
+            WriteResult(host, applied, parse.GetValue(details));
+            return applied.HasFailures ? ExitCodes.ApplyFailed : ExitCodes.Ok;
         }));
         return command;
     }
+
+    private static async Task<ImportResult> ApplyAsync(CliHost host, ParseResult parse, NetBoxClient client, SchemaCatalog catalog, ImportPlan plan, bool skipErrors,
+        CancellationToken cancellationToken)
+    {
+        bool verbose = !parse.GetValue(host.Json) && parse.GetValue(host.Verbose);
+        var progress = new SynchronousProgress<ApplyProgress>(p =>
+        {
+            if (verbose)
+            {
+                host.Error.MarkupLineInterpolated($"[grey]Schritt {p.Step}: {p.Done + 1}/{p.Total} {p.Type}[/]");
+            }
+        });
+        return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void WriteResult(CliHost host, ImportResult result, bool details)
+    {
+        host.Out.MarkupLine("[bold]Ergebnis[/]");
+        var table = new Table().Border(TableBorder.Rounded).AddColumn("Typ");
+        foreach (string column in new[] { "Angelegt", "Geändert", "Fehlgeschlagen", "Nicht ausgeführt" })
+        {
+            table.AddColumn(new TableColumn(column).RightAligned());
+        }
+
+        foreach (ApplyTypeSummary row in result.Summary().Where(r => r.Created + r.Updated + r.Failed + r.NotRun > 0))
+        {
+            table.AddRow(
+                Markup.Escape(row.Type),
+                Count(row.Created),
+                Count(row.Updated),
+                row.Failed == 0 ? string.Empty : $"[red]{row.Failed}[/]",
+                Count(row.NotRun));
+        }
+
+        if (table.Rows.Count > 0)
+        {
+            host.Out.Write(table);
+        }
+
+        List<ApplyEntry> shown = details
+            ? result.Entries.Where(e => e.Outcome is ApplyOutcome.Created or ApplyOutcome.Updated or ApplyOutcome.Failed or ApplyOutcome.NotRun).ToList()
+            : result.Entries.Where(e => e.Outcome == ApplyOutcome.Failed || e.Outcome == ApplyOutcome.NotRun && e.Plan.Action != PlanAction.Error).ToList();
+        foreach (ApplyEntry entry in shown.Take(details ? int.MaxValue : ErrorLimit))
+        {
+            string color = entry.Outcome switch
+            {
+                ApplyOutcome.Created => "green",
+                ApplyOutcome.Updated => "yellow",
+                ApplyOutcome.Failed => "red",
+                _ => "grey",
+            };
+            string target = entry.TargetId is { } id ? $" → ID {id}" : string.Empty;
+            host.Out.MarkupLine($"[{color}]{Markup.Escape(PlanText.Outcome(entry.Outcome).PadRight(16))}[/] {Markup.Escape(entry.Plan.Type)} „{Markup.Escape(entry.Plan.Label)}“[grey]{target}[/]");
+            foreach (string message in entry.Messages)
+            {
+                host.Out.MarkupLine($"       {Markup.Escape(message)}");
+            }
+        }
+
+        if (shown.Count > ErrorLimit && !details)
+        {
+            host.Out.MarkupLineInterpolated($"[grey]… und {shown.Count - ErrorLimit} weitere; --details zeigt alle.[/]");
+        }
+
+        if (result.Cancelled)
+        {
+            host.WriteWarning("Der Import wurde abgebrochen.");
+        }
+
+        if (result.AbortReason is { } reason)
+        {
+            host.WriteError($"Der Import wurde vorzeitig beendet: {reason}");
+        }
+
+        host.Out.MarkupLineInterpolated(
+            $"{result.Count(ApplyOutcome.Created)} angelegt, {result.Count(ApplyOutcome.Updated)} geändert, {result.Count(ApplyOutcome.Failed)} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun)} nicht ausgeführt.");
+    }
+
+    internal static string OutcomeName(ApplyOutcome outcome) => outcome switch
+    {
+        ApplyOutcome.NotRun => "notRun",
+        _ => outcome.ToString().ToLowerInvariant(),
+    };
 
     private static string Count(int value) => value == 0 ? string.Empty : value.ToString(CultureInfo.CurrentCulture);
 

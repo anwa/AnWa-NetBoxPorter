@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 
+using AnWa.NetBoxPorter.Core.Keys;
+
 namespace AnWa.NetBoxPorter.Core.Import;
 
 /// <summary>How objects that already exist in the target, or do not, are treated.</summary>
@@ -80,6 +82,8 @@ public sealed class PlanEntry(string type, long sourceId, string label, JsonObje
     }
 }
 
+internal sealed record PlanContext(TargetIndex Index, IReadOnlyDictionary<ObjectRef, PlanEntry> BySource, IReadOnlyDictionary<string, PlanEntry> Tags);
+
 /// <summary>Counts of one object type.</summary>
 public sealed record PlanTypeSummary(string Type, int Create, int Update, int Unchanged, int Skip, int Error);
 
@@ -94,6 +98,9 @@ public sealed class ImportPlan(ImportMode mode, string targetNetBoxVersion)
     public List<PlanEntry> Entries { get; } = [];
 
     public List<string> Warnings { get; } = [];
+
+    /// <summary>What applying the plan needs to resolve references: the target lookups and the import objects.</summary>
+    internal PlanContext? Context { get; set; }
 
     public bool HasErrors => Entries.Any(e => e.Action == PlanAction.Error);
 

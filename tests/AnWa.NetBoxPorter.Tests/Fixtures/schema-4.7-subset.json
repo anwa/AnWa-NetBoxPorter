@@ -1069,6 +1069,20 @@
     "parameters": [
      {
       "in": "query",
+      "name": "device_id",
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "integer",
+        "format": "int64"
+       }
+      },
+      "description": "Device (ID)",
+      "explode": true,
+      "style": "form"
+     },
+     {
+      "in": "query",
       "name": "brief",
       "schema": {
        "type": "boolean"
