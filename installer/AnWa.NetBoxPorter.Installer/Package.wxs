@@ -1,0 +1,77 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <!--
+    Per-machine MSI for AnWa NetBoxPorter. The UpgradeCode never changes; every build with a
+    higher version replaces the installed one (major upgrade).
+    The GUI (.NET 11) is installed into the installation folder, the CLI (.NET 10) into its own
+    subfolder "cli", because both are self-contained with different runtimes. The "cli" folder is
+    appended to the system PATH, so that netbox-porter runs in every new terminal.
+    Profiles (%APPDATA%\AnWa\NetBoxPorter) and the schema cache (%LOCALAPPDATA%\AnWa\NetBoxPorter)
+    are not part of the installation and stay on uninstall.
+    The setup shows no license page; the MIT License is in the repository (LICENSE).
+  -->
+  <Package Name="AnWa NetBoxPorter"
+           Manufacturer="Andreas Wansner"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="60148946-03db-4c78-ab34-e5a4f908000e"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von AnWa NetBoxPorter ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon.ico" SourceFile="$(var.AppIconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="AnWa NetBoxPorter">
+        <Directory Id="CLIFOLDER" Name="cli" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="AnWa NetBoxPorter" Level="1">
+      <!-- All files of the self-contained publish outputs, without debug symbols. -->
+      <Files Directory="INSTALLFOLDER" Include="$(var.GuiDir)**">
+        <Exclude Files="$(var.GuiDir)**\*.pdb" />
+      </Files>
+      <Files Directory="CLIFOLDER" Include="$(var.CliDir)**">
+        <Exclude Files="$(var.CliDir)**\*.pdb" />
+      </Files>
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="CliPath" />
+    </Feature>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="fac1d2e6-b4c0-42f0-a79f-d2e4b69ca16d">
+      <Shortcut Id="AppShortcut"
+                Name="AnWa NetBoxPorter"
+                Description="NetBox-Daten exportieren und importieren"
+                Target="[INSTALLFOLDER]NetBoxPorter.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon.ico" />
+      <RegistryValue Root="HKCU" Key="Software\AnWa\NetBoxPorter" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- Appends the CLI folder to the system PATH; removed again on uninstall. -->
+    <Component Id="CliPath" Directory="CLIFOLDER" Guid="9b3badb6-d804-4d72-9239-91888a28b0be">
+      <Environment Id="PathCli" Name="PATH" Value="[CLIFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+      <RegistryValue Root="HKLM" Key="Software\AnWa\NetBoxPorter" Name="CliPath" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- "AnWa NetBoxPorter starten" on the last page, checked by default; runs as the user who started the setup. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="AnWa NetBoxPorter starten" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" />
+
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+      <!-- No license page: the welcome page leads to the folder page and back. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+      <Publish Dialog="ExitDialog" Control="Finish" Property="WixShellExecTarget" Value="[INSTALLFOLDER]NetBoxPorter.exe" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="2"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

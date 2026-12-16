@@ -12,6 +12,10 @@
     <!-- AnWa-Soft design library from the local feed, see nuget.config. -->
     <PackageVersion Include="AnWaSoft.Design.Wpf" Version="0.1.0" />
     <PackageVersion Include="MaterialDesignThemes" Version="5.4.0" />
+    <!-- WiX 5 is used deliberately (no Open Source Maintenance Fee); keep the extensions on the SDK version
+         in installer/AnWa.NetBoxPorter.Installer/AnWa.NetBoxPorter.Installer.wixproj. -->
+    <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageVersion Include="WixToolset.Util.wixext" Version="5.0.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />

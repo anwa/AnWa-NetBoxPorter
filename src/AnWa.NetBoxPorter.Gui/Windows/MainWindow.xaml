@@ -61,6 +61,8 @@
                         <Button x:Name="TestButton" Content="Verbindung testen" Click="OnTestClick" Margin="0,0,8,0" />
                         <Button x:Name="ExportButton" Content="Exportieren …" Click="OnExportClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
+                        <Button x:Name="ImportButton" Content="Import planen …" Click="OnImportClick"
+                                Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
                         <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Visibility="Collapsed" />
                         <ProgressBar x:Name="TestProgress" IsIndeterminate="True" Width="120" Margin="12,0,0,0"

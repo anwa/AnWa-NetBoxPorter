@@ -1,0 +1,18 @@
+<WixLocalization Culture="de-de" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <!-- Show the version that is installed: window titles and the welcome page heading. -->
+  <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Willkommen beim Setup von [ProductName] [ProductVersion]" />
+  <String Id="WelcomeDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="InstallDirDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="BrowseDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="DiskCostDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="VerifyReadyDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="ProgressDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="ExitDialog_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="UserExit_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="FatalError_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="CancelDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="PrepareDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="ResumeDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="MaintenanceWelcomeDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+  <String Id="MaintenanceTypeDlg_Title" Value="Setup von [ProductName] [ProductVersion]" />
+</WixLocalization>

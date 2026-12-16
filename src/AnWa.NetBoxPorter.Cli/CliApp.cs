@@ -20,6 +20,7 @@ internal static class CliApp
             SchemaCommands.Create(host),
             ExportCommands.Endpoints(host),
             ExportCommands.Export(host),
+            ImportCommands.Import(host),
         };
 
         ParseResult parseResult = root.Parse(args);

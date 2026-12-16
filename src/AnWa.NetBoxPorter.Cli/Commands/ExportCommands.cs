@@ -229,11 +229,5 @@ internal static class ExportCommands
         return command;
     }
 
-    private static Option<bool> RefreshOption() => new("--refresh-schema") { Description = "Schema neu vom Server laden statt aus dem Cache" };
-
-    /// <summary>Reports on the calling thread; <see cref="Progress{T}"/> would post to the thread pool.</summary>
-    private sealed class SynchronousProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
+    internal static Option<bool> RefreshOption() => new("--refresh-schema") { Description = "Schema neu vom Server laden statt aus dem Cache" };
 }
