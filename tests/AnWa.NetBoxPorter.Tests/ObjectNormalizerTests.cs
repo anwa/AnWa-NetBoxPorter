@@ -2,13 +2,33 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AnWa.NetBoxPorter.Core.Export;
+using AnWa.NetBoxPorter.Core.Keys;
 using AnWa.NetBoxPorter.Tests.Support;
 
 namespace AnWa.NetBoxPorter.Tests;
 
 public sealed class ObjectNormalizerTests
 {
-    private static readonly ObjectNormalizer Normalizer = new(SchemaFixture.Catalog);
+    private static readonly FakeKeys Keys = new();
+    private static readonly ObjectNormalizer Normalizer = new(SchemaFixture.Catalog, Keys);
+
+    /// <summary>Knows the key of every site (its slug from the nested object) and records all references.</summary>
+    private sealed class FakeKeys : IReferenceKeys
+    {
+        public List<ObjectRef> Seen { get; } = [];
+
+        public JsonObject? KeyOf(ObjectRef target, JsonElement? nested)
+        {
+            lock (Seen)
+            {
+                Seen.Add(target);
+            }
+
+            return target.Type == "dcim.site" && nested is { } n && n.TryGetProperty("slug", out JsonElement slug)
+                ? new JsonObject { ["slug"] = slug.GetString() }
+                : null;
+        }
+    }
 
     private static JsonObject Normalize(string type, string json)
     {
@@ -47,6 +67,12 @@ public sealed class ObjectNormalizerTests
         Assert.Null(device["tenant"]);
         Assert.True(device.ContainsKey("tenant"));
         Assert.Equal(["core"], device["tags"]!.AsArray().Select(t => t!.GetValue<string>()));
+        lock (Keys.Seen)
+        {
+            Assert.Contains(new ObjectRef("extras.tag", 1), Keys.Seen);
+            Assert.Contains(new ObjectRef("dcim.devicetype", 17), Keys.Seen);
+        }
+
         Assert.Equal("""{"ntp":["10.0.0.5"]}""", device["local_context_data"]!.ToJsonString());
 
         JsonObject site = device["site"]!.AsObject();

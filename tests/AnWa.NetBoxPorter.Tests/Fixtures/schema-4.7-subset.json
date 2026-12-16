@@ -2846,6 +2846,300 @@
     }
    }
   },
+  "/api/users/users/": {
+   "get": {
+    "operationId": "users_users_list",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "brief",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Return only brief fields for each object."
+     },
+     {
+      "in": "query",
+      "name": "fields",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Comma-separated list of fields to include in the response. Example: `fields=id,name`."
+     },
+     {
+      "name": "limit",
+      "required": false,
+      "in": "query",
+      "description": "Number of results to return per page.",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "in": "query",
+      "description": "The initial index from which to return the results.",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "omit",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Comma-separated list of fields to exclude from the response. Example: `omit=description,tags`."
+     },
+     {
+      "name": "ordering",
+      "required": false,
+      "in": "query",
+      "description": "Which field to use when ordering the results.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Search"
+     }
+    ],
+    "tags": [
+     "users"
+    ],
+    "security": [
+     {
+      "cookieAuth": []
+     },
+     {
+      "tokenAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedUserList"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   },
+   "post": {
+    "operationId": "users_users_create",
+    "tags": [
+     "users"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/UserRequest"
+         },
+         {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/UserRequest"
+          }
+         }
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "cookieAuth": []
+     },
+     {
+      "tokenAuth": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/User"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   }
+  },
+  "/api/dcim/mac-addresses/": {
+   "get": {
+    "operationId": "dcim_mac_addresses_list",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "brief",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Return only brief fields for each object."
+     },
+     {
+      "in": "query",
+      "name": "device",
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "explode": true,
+      "style": "form"
+     },
+     {
+      "in": "query",
+      "name": "fields",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Comma-separated list of fields to include in the response. Example: `fields=id,name`."
+     },
+     {
+      "name": "limit",
+      "required": false,
+      "in": "query",
+      "description": "Number of results to return per page.",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "offset",
+      "required": false,
+      "in": "query",
+      "description": "The initial index from which to return the results.",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "omit",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Comma-separated list of fields to exclude from the response. Example: `omit=description,tags`."
+     },
+     {
+      "name": "ordering",
+      "required": false,
+      "in": "query",
+      "description": "Which field to use when ordering the results.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Search"
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "explode": true,
+      "style": "form"
+     }
+    ],
+    "tags": [
+     "dcim"
+    ],
+    "security": [
+     {
+      "cookieAuth": []
+     },
+     {
+      "tokenAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedMACAddressList"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   },
+   "post": {
+    "operationId": "dcim_mac_addresses_create",
+    "tags": [
+     "dcim"
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/MACAddressRequest"
+         },
+         {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/MACAddressRequest"
+          }
+         }
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "security": [
+     {
+      "cookieAuth": []
+     },
+     {
+      "tokenAuth": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MACAddress"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   }
+  },
   "/api/tenancy/tenants/": {
    "get": {
     "operationId": "tenancy_tenants_list",
@@ -3716,6 +4010,40 @@
      "slug"
     ]
    },
+   "BriefGroup": {
+    "type": "object",
+    "description": "Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during\nvalidation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)\n\nSerializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values\nmust reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()\nwrote.",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "readOnly": true,
+      "format": "int64"
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display": {
+      "type": "string",
+      "readOnly": true
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 150
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "display",
+     "id",
+     "name",
+     "url"
+    ]
+   },
    "BriefIPAddress": {
     "type": "object",
     "description": "Base serializer class for models inheriting from PrimaryModel.",
@@ -4210,6 +4538,59 @@
     "required": [
      "device",
      "module_bay"
+    ]
+   },
+   "BriefObjectPermission": {
+    "type": "object",
+    "description": "Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during\nvalidation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)\n\nSerializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values\nmust reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()\nwrote.",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "readOnly": true,
+      "format": "int64"
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display": {
+      "type": "string",
+      "readOnly": true
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "object_types": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "actions": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 30
+      },
+      "description": "The list of actions granted by this permission"
+     }
+    },
+    "required": [
+     "actions",
+     "display",
+     "id",
+     "name",
+     "object_types",
+     "url"
     ]
    },
    "BriefOwner": {
@@ -8575,6 +8956,159 @@
      "user"
     ]
    },
+   "MACAddress": {
+    "type": "object",
+    "description": "Base serializer class for models inheriting from PrimaryModel.",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "readOnly": true,
+      "format": "int64"
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display_url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display": {
+      "type": "string",
+      "readOnly": true
+     },
+     "mac_address": {
+      "type": "string"
+     },
+     "assigned_object_type": {
+      "type": "string",
+      "nullable": true
+     },
+     "assigned_object_id": {
+      "type": "integer",
+      "maximum": 9223372036854775807,
+      "minimum": 0,
+      "format": "int64",
+      "nullable": true
+     },
+     "assigned_object": {
+      "readOnly": true,
+      "nullable": true
+     },
+     "is_primary": {
+      "type": "boolean",
+      "readOnly": true
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "owner": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/BriefOwner"
+       }
+      ],
+      "nullable": true
+     },
+     "comments": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/NestedTag"
+      }
+     },
+     "custom_fields": {
+      "type": "object",
+      "additionalProperties": {}
+     },
+     "created": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "nullable": true
+     },
+     "last_updated": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "nullable": true
+     }
+    },
+    "required": [
+     "assigned_object",
+     "created",
+     "display",
+     "display_url",
+     "id",
+     "is_primary",
+     "last_updated",
+     "mac_address",
+     "url"
+    ]
+   },
+   "MACAddressRequest": {
+    "type": "object",
+    "description": "Base serializer class for models inheriting from PrimaryModel.",
+    "properties": {
+     "mac_address": {
+      "type": "string",
+      "minLength": 1
+     },
+     "assigned_object_type": {
+      "type": "string",
+      "nullable": true
+     },
+     "assigned_object_id": {
+      "type": "integer",
+      "maximum": 9223372036854775807,
+      "minimum": 0,
+      "format": "int64",
+      "nullable": true
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "owner": {
+      "oneOf": [
+       {
+        "type": "integer",
+        "format": "int64"
+       },
+       {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/BriefOwnerRequest"
+         }
+        ],
+        "nullable": true
+       }
+      ],
+      "nullable": true
+     },
+     "comments": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/NestedTagRequest"
+      }
+     },
+     "custom_fields": {
+      "type": "object",
+      "additionalProperties": {}
+     }
+    },
+    "required": [
+     "mac_address"
+    ]
+   },
    "Manufacturer": {
     "type": "object",
     "description": "Base serializer class for models inheriting from OrganizationalModel.",
@@ -9413,6 +9947,37 @@
      }
     }
    },
+   "PaginatedMACAddressList": {
+    "type": "object",
+    "required": [
+     "count",
+     "results"
+    ],
+    "properties": {
+     "count": {
+      "type": "integer",
+      "example": 123
+     },
+     "next": {
+      "type": "string",
+      "nullable": true,
+      "format": "uri",
+      "example": "http://api.example.org/accounts/?offset=400&limit=100"
+     },
+     "previous": {
+      "type": "string",
+      "nullable": true,
+      "format": "uri",
+      "example": "http://api.example.org/accounts/?offset=200&limit=100"
+     },
+     "results": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MACAddress"
+      }
+     }
+    }
+   },
    "PaginatedManufacturerList": {
     "type": "object",
     "required": [
@@ -9657,6 +10222,37 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/Token"
+      }
+     }
+    }
+   },
+   "PaginatedUserList": {
+    "type": "object",
+    "required": [
+     "count",
+     "results"
+    ],
+    "properties": {
+     "count": {
+      "type": "integer",
+      "example": 123
+     },
+     "next": {
+      "type": "string",
+      "nullable": true,
+      "format": "uri",
+      "example": "http://api.example.org/accounts/?offset=400&limit=100"
+     },
+     "previous": {
+      "type": "string",
+      "nullable": true,
+      "format": "uri",
+      "example": "http://api.example.org/accounts/?offset=200&limit=100"
+     },
+     "results": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/User"
       }
      }
     }
@@ -11124,6 +11720,165 @@
     },
     "required": [
      "user"
+    ]
+   },
+   "User": {
+    "type": "object",
+    "description": "Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during\nvalidation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)\n\nSerializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values\nmust reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()\nwrote.",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "readOnly": true,
+      "format": "int64"
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display_url": {
+      "type": "string",
+      "format": "uri",
+      "readOnly": true
+     },
+     "display": {
+      "type": "string",
+      "readOnly": true
+     },
+     "username": {
+      "type": "string",
+      "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+      "pattern": "^[\\w.@+-]+$",
+      "maxLength": 150
+     },
+     "first_name": {
+      "type": "string",
+      "maxLength": 150
+     },
+     "last_name": {
+      "type": "string",
+      "maxLength": 150
+     },
+     "email": {
+      "title": "Email address",
+      "oneOf": [
+       {
+        "type": "string",
+        "format": "email",
+        "maxLength": 254
+       },
+       {
+        "type": "string",
+        "maxLength": 0
+       }
+      ]
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
+     },
+     "date_joined": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_login": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/BriefGroup"
+      }
+     },
+     "permissions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/BriefObjectPermission"
+      }
+     }
+    },
+    "required": [
+     "display",
+     "display_url",
+     "id",
+     "url",
+     "username"
+    ]
+   },
+   "UserRequest": {
+    "type": "object",
+    "description": "Extends the built-in ModelSerializer to enforce calling full_clean() on a copy of the associated instance during\nvalidation. (DRF does not do this by default; see https://github.com/encode/django-rest-framework/issues/3144)\n\nSerializers may declare `model_clean_fields` in Meta, naming scalar model fields whose clean()-normalized values\nmust reach the database. DRF builds a fresh instance from the validated data on create, discarding what clean()\nwrote.",
+    "properties": {
+     "username": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+      "pattern": "^[\\w.@+-]+$",
+      "maxLength": 150
+     },
+     "password": {
+      "type": "string",
+      "writeOnly": true,
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "first_name": {
+      "type": "string",
+      "maxLength": 150
+     },
+     "last_name": {
+      "type": "string",
+      "maxLength": 150
+     },
+     "email": {
+      "title": "Email address",
+      "oneOf": [
+       {
+        "type": "string",
+        "format": "email",
+        "maxLength": 254
+       },
+       {
+        "type": "string",
+        "maxLength": 0
+       }
+      ]
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Active",
+      "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
+     },
+     "date_joined": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_login": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "format": "int64"
+      }
+     },
+     "permissions": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "format": "int64"
+      }
+     }
+    },
+    "required": [
+     "password",
+     "username"
     ]
    },
    "VRF": {

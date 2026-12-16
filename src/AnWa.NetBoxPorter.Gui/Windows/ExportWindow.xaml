@@ -91,6 +91,9 @@
                             <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,24"
                                        Text="name=wert gilt für alle ausgewählten Endpunkte, die den Filter kennen; endpunkt:name=wert nur für einen. Beispiele: site=hq, tag=core, dcim.devices:status=active" />
 
+                            <CheckBox x:Name="DependenciesBox" Content="Abhängigkeiten mitexportieren (alle Objekte, auf die die Auswahl verweist)"
+                                      Margin="0,0,0,24" />
+
                             <TextBlock Text="Format und Ziel" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                                 <RadioButton x:Name="YamlRadio" Content="YAML" IsChecked="True" GroupName="Format" Margin="0,0,16,0" Checked="OnFormatChanged" />

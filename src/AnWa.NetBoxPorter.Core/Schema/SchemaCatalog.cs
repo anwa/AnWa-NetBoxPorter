@@ -250,6 +250,13 @@ public sealed class SchemaCatalog
             JsonElement value = property.Value;
             bool nullable = IsNullable(value);
 
+            // File uploads (device type images, image attachments) need a multipart request and would carry a URL of
+            // the source instance into the export; they are left out.
+            if (IsBinary(value))
+            {
+                continue;
+            }
+
             // Generic reference: <name>_type and <name>_id become one field <name>.
             if (name.EndsWith("_type", StringComparison.Ordinal) && names.Contains(name[..^5] + "_id"))
             {
@@ -396,6 +403,9 @@ public sealed class SchemaCatalog
 
         return parameters;
     }
+
+    private static bool IsBinary(JsonElement property) =>
+        property.TryGetProperty("format", out JsonElement format) && format.GetString() == "binary";
 
     private static bool IsNullable(JsonElement property) =>
         property.TryGetProperty("nullable", out JsonElement nullable) && nullable.ValueKind == JsonValueKind.True;

@@ -90,6 +90,10 @@ internal static class ExportCommands
             Description = "Zieldatei (.json, .yaml, .yml) oder Ordner für eine Datei je Objekttyp",
             Required = true,
         };
+        var withDependencies = new Option<bool>("--with-dependencies", "-d")
+        {
+            Description = "Alle Objekte mitexportieren, auf die die Auswahl verweist (transitiv)",
+        };
         var pageSize = new Option<int>("--page-size")
         {
             Description = $"Objekte je Anfrage (1 bis {ExportRequest.MaxPageSize})",
@@ -106,7 +110,7 @@ internal static class ExportCommands
 
         var command = new Command("export", "Objekte einer NetBox-Instanz in JSON- oder YAML-Dateien exportieren")
         {
-            profile, select, filter, format, output, pageSize, refresh,
+            profile, select, filter, withDependencies, format, output, pageSize, refresh,
         };
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
         {
@@ -132,7 +136,7 @@ internal static class ExportCommands
             using NetBoxClient client = host.CreateClientFactory(parse.GetValue(host.Verbose)).Create(connection);
             SchemaLoadResult loaded = await host.SchemaCache.LoadAsync(client, parse.GetValue(refresh), cancellationToken).ConfigureAwait(false);
 
-            var request = new ExportRequest(parse.GetValue(select)!, filters, parse.GetValue(pageSize));
+            var request = new ExportRequest(parse.GetValue(select)!, filters, parse.GetValue(pageSize), parse.GetValue(withDependencies));
             var exporter = new Exporter(client, loaded.Catalog);
             IReadOnlyList<ObjectTypeInfo> types = exporter.Resolve(request);
             bool json = parse.GetValue(host.Json);
@@ -149,7 +153,13 @@ internal static class ExportCommands
             {
                 if (!json && parse.GetValue(host.Verbose))
                 {
-                    host.Error.MarkupLineInterpolated($"[grey]{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read} von {p.Total}[/]");
+                    string line = p.Phase switch
+                    {
+                        ExportPhase.Dependencies => $"Abhängigkeiten {p.Type}: {p.Read}",
+                        ExportPhase.Keys => $"Schlüssel für {p.Total} referenzierte Objekte",
+                        _ => $"{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read} von {p.Total}",
+                    };
+                    host.Error.MarkupLineInterpolated($"[grey]{line}[/]");
                 }
             });
             ExportDocument document = await exporter.ExportAsync(request, connection.Name, AppVersion.Current, progress, cancellationToken).ConfigureAwait(false);
@@ -164,17 +174,37 @@ internal static class ExportCommands
                     netboxVersion = loaded.Catalog.NetBoxVersion,
                     format = effective,
                     objects = document.Objects.ToDictionary(o => o.Key, o => o.Value.Count),
+                    dependencies = document.Dependencies,
                     total = document.ObjectCount,
                     files,
-                    warnings,
+                    warnings = warnings.Concat(document.Warnings),
                 });
                 return ExitCodes.Ok;
             }
 
+            foreach (string warning in document.Warnings)
+            {
+                host.WriteWarning(warning);
+            }
+
             var table = new Table().Border(TableBorder.Rounded).AddColumn("Typ").AddColumn(new TableColumn("Objekte").RightAligned());
+            if (document.Dependencies.Count > 0)
+            {
+                table.AddColumn(new TableColumn("davon Abhängigkeiten").RightAligned());
+            }
+
             foreach ((string type, List<System.Text.Json.Nodes.JsonObject> objects) in document.Objects.Where(o => o.Value.Count > 0))
             {
-                table.AddRow(Markup.Escape(type), objects.Count.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                string count = objects.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+                if (document.Dependencies.Count > 0)
+                {
+                    int added = document.Dependencies.GetValueOrDefault(type);
+                    table.AddRow(Markup.Escape(type), count, added == 0 ? string.Empty : added.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                }
+                else
+                {
+                    table.AddRow(Markup.Escape(type), count);
+                }
             }
 
             int empty = document.Objects.Count(o => o.Value.Count == 0);

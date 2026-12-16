@@ -16,7 +16,8 @@ public sealed record ExportHeader(
     string SourceNetBoxVersion,
     DateTimeOffset ExportedAt,
     IReadOnlyList<string> Selection,
-    IReadOnlyList<string> Filters)
+    IReadOnlyList<string> Filters,
+    bool WithDependencies = false)
 {
     public const string FormatName = "anwa-netboxporter";
     public const int CurrentFormatVersion = 1;
@@ -32,6 +33,12 @@ public sealed class ExportDocument(ExportHeader header)
     public SortedDictionary<string, List<JsonObject>> Objects { get; } = new(StringComparer.Ordinal);
 
     public int ObjectCount => Objects.Values.Sum(list => list.Count);
+
+    /// <summary>Objects per type that were added as dependencies of the selection (not written to the file).</summary>
+    public SortedDictionary<string, int> Dependencies { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Notes about the export for the user, such as references whose key could not be read (not written to the file).</summary>
+    public List<string> Warnings { get; } = [];
 
     /// <summary>The objects of one type; adds the list when it is missing.</summary>
     public List<JsonObject> ObjectsOf(string type)

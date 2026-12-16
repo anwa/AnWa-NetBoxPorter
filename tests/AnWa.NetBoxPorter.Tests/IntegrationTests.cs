@@ -48,4 +48,26 @@ public sealed class IntegrationTests : IDisposable
         Assert.DoesNotContain("/api/", text, StringComparison.Ordinal);
         Assert.DoesNotContain(store.UnprotectToken(profile).Value, text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task ExportsDevicesWithDependenciesAndKeyedReferences()
+    {
+        (ProfileStore store, ConnectionProfile profile) = Profile();
+        using NetBoxClient client = new NetBoxClientFactory(store).Create(profile);
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        SchemaLoadResult loaded = await new SchemaCache(_temp.File("cache")).LoadAsync(client, refresh: false, cancellation);
+
+        ExportDocument document = await new Exporter(client, loaded.Catalog).ExportAsync(
+            new ExportRequest(["dcim.devices"], [], WithDependencies: true), profile.Name, "test", cancellationToken: cancellation);
+
+        Assert.SkipWhen(document.Objects["dcim.device"].Count == 0, "The instance has no devices.");
+        Assert.Contains("dcim.site", document.Objects.Keys);
+        Assert.Contains("dcim.devicetype", document.Objects.Keys);
+        Assert.DoesNotContain(document.Objects.Keys, k => k.StartsWith("users.", StringComparison.Ordinal));
+        foreach (System.Text.Json.Nodes.JsonObject device in document.Objects["dcim.device"])
+        {
+            Assert.NotNull(device["site"]!["slug"]);
+            Assert.NotNull(device["device_type"]!["manufacturer"]!["slug"]);
+        }
+    }
 }

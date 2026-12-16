@@ -149,7 +149,7 @@ public partial class ExportWindow : ChromeWindow
             return;
         }
 
-        var request = new ExportRequest(EndpointNode.Selectors(_tree), filters);
+        var request = new ExportRequest(EndpointNode.Selectors(_tree), filters, WithDependencies: DependenciesBox.IsChecked == true);
         ExportFormat format = Format;
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
@@ -161,6 +161,15 @@ public partial class ExportWindow : ChromeWindow
         // Progress<T> is created on the UI thread and posts its reports back to it.
         var progress = new Progress<ExportProgress>(p =>
         {
+            if (p.Phase != ExportPhase.Reading)
+            {
+                Progress.IsIndeterminate = true;
+                ProgressText.Text = p.Phase == ExportPhase.Dependencies
+                    ? $"Abhängigkeiten: {p.Type} ({p.Read:N0})"
+                    : $"Schlüssel für {p.Total:N0} referenzierte Objekte";
+                return;
+            }
+
             Progress.IsIndeterminate = false;
             Progress.Maximum = p.TypeCount;
             Progress.Value = p.TypeIndex - 1 + (p.Total == 0 ? 1 : (double)p.Read / p.Total);
@@ -178,8 +187,12 @@ public partial class ExportWindow : ChromeWindow
             }, cancellation.Token);
 
             string where = files.Count == 1 ? files[0] : $"{files.Count} Dateien in {target}";
-            ShowBanner(StatusKind.Ok, PackIconKind.CheckCircle, "Export abgeschlossen",
-                $"{document.ObjectCount:N0} Objekte gespeichert: {where}");
+            int dependencies = document.Dependencies.Values.Sum();
+            ShowBanner(document.Warnings.Count == 0 ? StatusKind.Ok : StatusKind.Warning,
+                document.Warnings.Count == 0 ? PackIconKind.CheckCircle : PackIconKind.AlertCircle,
+                "Export abgeschlossen",
+                $"{document.ObjectCount:N0} Objekte gespeichert{(dependencies > 0 ? $", davon {dependencies:N0} als Abhängigkeiten" : string.Empty)}: {where}");
+            WarningList.ItemsSource = warnings.Concat(document.Warnings).ToList();
             ShowSummary(document);
         }
         catch (OperationCanceledException)
@@ -340,7 +353,12 @@ public partial class ExportWindow : ChromeWindow
         for (int i = 0; i < rows.Count; i++)
         {
             SummaryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var type = new TextBlock { Text = rows[i].Key, Margin = new Thickness(0, 2, 12, 2) };
+            int added = document!.Dependencies.GetValueOrDefault(rows[i].Key);
+            var type = new TextBlock
+            {
+                Text = added > 0 ? $"{rows[i].Key} (davon {added:N0} Abhängigkeiten)" : rows[i].Key,
+                Margin = new Thickness(0, 2, 12, 2),
+            };
             var count = new TextBlock
             {
                 Text = rows[i].Value.Count.ToString("N0", CultureInfo.CurrentCulture),

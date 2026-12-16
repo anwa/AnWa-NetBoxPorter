@@ -5,7 +5,8 @@ namespace AnWa.NetBoxPorter.Tests.Support;
 /// <summary>
 /// The catalog of <c>Fixtures/schema-4.7-subset.json</c>: a part of the real NetBox 4.7.7 schema with the endpoints
 /// sites, regions, devices, device types, manufacturers, device roles, interfaces, cables, front and rear ports,
-/// IP addresses, prefixes, VRFs, tags, bookmarks, tokens, tenants, jobs and status (query parameters shortened).
+/// IP addresses, prefixes, VRFs, MAC addresses, tags, bookmarks, users, tokens, tenants, jobs and status (query
+/// parameters shortened).
 /// </summary>
 internal static class SchemaFixture
 {

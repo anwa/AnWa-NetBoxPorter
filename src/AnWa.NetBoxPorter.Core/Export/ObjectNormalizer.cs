@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AnWa.NetBoxPorter.Core.Keys;
 using AnWa.NetBoxPorter.Core.Schema;
 
 namespace AnWa.NetBoxPorter.Core.Export;
@@ -8,16 +9,13 @@ namespace AnWa.NetBoxPorter.Core.Export;
 /// <summary>
 /// Converts an object as the NetBox API returns it into its form in an export file: writable fields only, choices as
 /// values, tags as slugs, and every nested NetBox object as a reference (<c>$ref</c>, <c>$id</c>, <c>$display</c> and
-/// the natural key fields that are known). See <c>docs/file-format.md</c>.
+/// the natural key from <paramref name="keys"/>). See <c>docs/file-format.md</c>.
 /// </summary>
-public sealed class ObjectNormalizer(SchemaCatalog catalog)
+public sealed class ObjectNormalizer(SchemaCatalog catalog, IReferenceKeys? keys = null)
 {
     public const string RefKey = "$ref";
     public const string IdKey = "$id";
     public const string DisplayKey = "$display";
-
-    /// <summary>Natural key fields that are taken over from a nested object into a reference.</summary>
-    private static readonly string[] KeyFields = ["slug"];
 
     public JsonObject Normalize(JsonElement source, ObjectTypeInfo type)
     {
@@ -43,11 +41,7 @@ public sealed class ObjectNormalizer(SchemaCatalog catalog)
                 case FieldKind.Tags:
                     if (source.TryGetProperty(field.Name, out JsonElement tags) && tags.ValueKind == JsonValueKind.Array)
                     {
-                        result[field.Name] = new JsonArray(tags.EnumerateArray()
-                            .Select(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("slug", out JsonElement slug)
-                                ? JsonValue.Create(slug.GetString())
-                                : Convert(t))
-                            .ToArray<JsonNode?>());
+                        result[field.Name] = new JsonArray(tags.EnumerateArray().Select(Tag).ToArray());
                     }
 
                     break;
@@ -151,22 +145,39 @@ public sealed class ObjectNormalizer(SchemaCatalog catalog)
         return converted;
     }
 
-    private static JsonObject Reference(string type, long id, JsonElement? target)
+    /// <summary>A tag is written as its slug; the tag is still recorded as referenced, for dependencies.</summary>
+    private JsonNode? Tag(JsonElement tag)
+    {
+        if (tag.ValueKind != JsonValueKind.Object || !tag.TryGetProperty("slug", out JsonElement slug))
+        {
+            return Convert(tag);
+        }
+
+        if (tag.TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value))
+        {
+            keys?.KeyOf(new ObjectRef("extras.tag", value), tag);
+        }
+
+        return JsonValue.Create(slug.GetString());
+    }
+
+    private JsonObject Reference(string type, long id, JsonElement? target)
     {
         var reference = new JsonObject { [RefKey] = type, [IdKey] = id };
+        JsonObject? key = keys?.KeyOf(new ObjectRef(type, id), target);
         if (target is { } nested)
         {
             if (nested.TryGetProperty("display", out JsonElement display) && display.ValueKind == JsonValueKind.String)
             {
                 reference[DisplayKey] = display.GetString();
             }
+        }
 
-            foreach (string key in KeyFields)
+        if (key is not null)
+        {
+            foreach ((string name, JsonNode? value) in key)
             {
-                if (nested.TryGetProperty(key, out JsonElement value) && value.ValueKind == JsonValueKind.String)
-                {
-                    reference[key] = value.GetString();
-                }
+                reference[name] = value?.DeepClone();
             }
         }
 

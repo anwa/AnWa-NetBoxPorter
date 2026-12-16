@@ -116,7 +116,8 @@ public static class ExportFileWriter
             Text(map["source"]?["netboxVersion"]),
             DateTimeOffset.TryParse(Text(map["exportedAt"]), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTimeOffset at) ? at : default,
             Strings(map["selection"]),
-            Strings(map["filters"]));
+            Strings(map["filters"]),
+            map["withDependencies"] is JsonValue d && d.TryGetValue(out bool dependencies) && dependencies);
         var document = new ExportDocument(header);
         if (map["objects"] is JsonObject objects)
         {
@@ -152,6 +153,7 @@ public static class ExportFileWriter
             ["exportedAt"] = header.ExportedAt.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture),
             ["selection"] = new JsonArray(header.Selection.Select(s => (JsonNode)JsonValue.Create(s)).ToArray()),
             ["filters"] = new JsonArray(header.Filters.Select(s => (JsonNode)JsonValue.Create(s)).ToArray()),
+            ["withDependencies"] = header.WithDependencies,
             ["objects"] = map,
         };
     }
