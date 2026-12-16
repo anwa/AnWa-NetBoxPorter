@@ -1,0 +1,21 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Builds the MSI from the self-contained publish output of the GUI and the CLI.
+    Use tools/Build-Installer.ps1; it publishes both and passes GuiDir and CliDir.
+  -->
+  <PropertyGroup>
+    <OutputName>AnWaNetBoxPorter-Setup-$(Version)</OutputName>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <GuiDir Condition="'$(GuiDir)' == ''">$(MSBuildThisFileDirectory)..\..\dist\publish\gui\</GuiDir>
+    <CliDir Condition="'$(CliDir)' == ''">$(MSBuildThisFileDirectory)..\..\dist\publish\cli\</CliDir>
+    <DefineConstants>ProductVersion=$(Version);GuiDir=$(GuiDir);CliDir=$(CliDir);AppIconPath=$(MSBuildThisFileDirectory)..\..\src\AnWa.NetBoxPorter.Gui\Resources\AppIcon.ico</DefineConstants>
+    <SuppressValidation>false</SuppressValidation>
+    <Cultures>de-DE</Cultures>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" />
+    <PackageReference Include="WixToolset.Util.wixext" />
+  </ItemGroup>
+</Project>

@@ -10,7 +10,7 @@ It comes as a command-line tool (`netbox-porter`) and a Windows application (`Ne
 |---|---|
 | Connection profiles with encrypted tokens, connection test | available (0.1) |
 | Schema, endpoint list, export of endpoints and apps (JSON/YAML) | available (0.2) |
-| Natural keys, references, export with dependencies | done (0.3) |
+| Natural keys, references, export with dependencies | available (0.3) |
 | Import plan (dry run) with dependency graph, cycles and diff | planned (0.4) |
 | Import with `--apply` (create-only, upsert, update-only) | planned (0.5) |
 | Bulk requests, result log | planned (0.6) |
@@ -19,9 +19,18 @@ Supported NetBox versions: 4.5 and newer, as source and as target. Plugin endpoi
 
 ## Requirements
 
-- Windows 10 or 11. Tokens are stored encrypted with Windows DPAPI; other platforms cannot store tokens.
-- .NET 10 runtime for the CLI, .NET 11 Desktop runtime for the Windows application.
+- Windows 10 or 11 (x64). Tokens are stored encrypted with Windows DPAPI; other platforms cannot store tokens.
+- The MSI needs no separate .NET installation. Building from source needs the .NET 11 SDK.
 - A NetBox API token. For an export a read-only token is enough; an import needs write permission for the imported object types.
+
+## Installation
+
+From version 0.4.0 on, every minor version is released on GitHub (https://github.com/anwa/AnWa-NetBoxPorter/releases) with the MSI `AnWaNetBoxPorter-Setup-X.Y.Z.msi` and its SHA-256. The MSI installs per machine into `C:\Program Files\AnWa NetBoxPorter`:
+
+- the Windows application `NetBoxPorter.exe` with a Start menu shortcut,
+- the command-line tool in the subfolder `cli`, which the setup appends to the system `PATH`, so that `netbox-porter` runs in every newly opened terminal.
+
+Both are self-contained. A newer MSI replaces the installed version; profiles in `%APPDATA%\AnWa\NetBoxPorter` and the schema cache in `%LOCALAPPDATA%\AnWa\NetBoxPorter` are kept, also on uninstall. How the MSI is built is described in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Building
 
@@ -149,3 +158,7 @@ netbox-porter import --profile lab --in ./export --mode upsert --apply
 ```
 
 An import without `--apply` only shows the plan: create, update (with field diff), skip or error per object, and unresolved dependencies.
+
+## License
+
+MIT License, see [LICENSE](LICENSE).

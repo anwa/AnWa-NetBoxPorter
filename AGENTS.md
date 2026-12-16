@@ -62,6 +62,19 @@ dotnet test
 dotnet format --verify-no-changes
 ```
 
+## Installer and Release
+
+User decisions of 2026-12-16; change them only with the user.
+
+- From version 0.4.0 on, releases are deployed like the other AnWa .NET tools: a local MSI and a GitHub release. The repository is `https://github.com/anwa/AnWa-NetBoxPorter` (public) under the MIT License (`LICENSE`); the setup shows no license page.
+- The MSI is built with WiX 5 (`installer/AnWa.NetBoxPorter.Installer`), deliberately not WiX 6 or newer, whose EULA requires the Open Source Maintenance Fee. Do not upgrade WiX without the user's decision.
+- The MSI contains the GUI in the installation folder and the CLI in its subfolder `cli`, both self-contained; the `cli` folder is appended to the system `PATH`.
+- `tools/Build-Installer.ps1` is the pinned build recipe: self-contained win-x64 publish of GUI and CLI, CLI version check, German MSI into `dist\installer\` with SHA-256. The installer project is not part of the solution. `dist/` is git-ignored.
+- The `UpgradeCode` in `Package.wxs` never changes once it is committed.
+- For a release, build from the tagged commit as `../AGENTS.md` and `docs/DEPLOYMENT.md` describe, and record the build in `docs/DEPLOYMENT.md`.
+- Every minor or major release (`X.Y.0`) gets a GitHub release for its tag with the `CHANGELOG.md` section as notes and the MSI and its `.sha256` file as assets; a patch release only with the user's explicit approval for that version. Pushing, creating the repository and creating releases need the user's approval in the conversation.
+- Installing or uninstalling the MSI changes the machine; the user does it. Verify the MSI content read-only (properties, files, shortcut, `PATH` entry).
+
 ## GUI Verification
 
 Visual verification of the GUI (layout, light and dark mode) is done by the user unless the agent actually started the application and inspected it; never claim GUI verification that was not performed.
