@@ -2,6 +2,17 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-16
+
+### Added
+
+- `netbox-porter import` plans the import of export files and folders into a target profile without writing anything: objects are matched by natural key and created, updated, left unchanged or skipped according to `--mode create-only|upsert|update-only`; updates list the changed fields; `--details` shows every object, `--json` the full plan. Exit code 4 when the plan has errors.
+- References are resolved against the import and the target; missing, ambiguous and unknown references are errors, and errors pass on to dependent objects.
+- Execution order by topological sort; cycles are broken by setting optional references (`primary_ip4` and similar first) in a second step. Described in `docs/import.md`.
+- "Import planen …" in the Windows application: source file or folder, mode, and the plan as a filterable table.
+- Installer: per-machine MSI built with WiX 5 (`tools/Build-Installer.ps1`) with the Windows application and the command-line tool, which the setup adds to the system `PATH`. Releases are published on GitHub from this version on; see `docs/DEPLOYMENT.md`.
+- MIT License.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

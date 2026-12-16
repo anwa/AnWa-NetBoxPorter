@@ -246,6 +246,67 @@ public sealed class CliTests : IDisposable
         Assert.True(ExportFileWriter.Read(file).Header.WithDependencies);
     }
 
+    private string ImportFile(string objects)
+    {
+        string file = _temp.File("import.json");
+        File.WriteAllText(file, $$"""
+            {"format": "anwa-netboxporter", "formatVersion": 1, "tool": {"name": "AnWa NetBoxPorter", "version": "0.4.0"},
+             "source": {"profile": "prod", "netboxVersion": "4.7.7"}, "exportedAt": "2026-12-16T10:00:00+01:00",
+             "selection": [], "filters": [], "objects": {{objects}}}
+            """);
+        return file;
+    }
+
+    [Fact]
+    public async Task ImportPlansWithoutWriting()
+    {
+        AddLabProfile();
+        _transport = SchemaServer().With(ImportPlannerTests.Lookup("extras.tags", "slug", "core"), 200,
+            """{"count": 1, "results": [{"id": 1, "name": "Core", "slug": "core", "color": "ff0000"}]}""");
+        string file = ImportFile("""{"extras.tag": [{"$id": 7, "name": "Core", "slug": "core", "color": "00ff00"}]}""");
+
+        var (exitCode, output, _) = await Run("import", "-p", "lab", "-i", file, "--details");
+
+        Assert.Equal(ExitCodes.Ok, exitCode);
+        Assert.Contains("color: ff0000 → 00ff00", output, StringComparison.Ordinal);
+        Assert.Contains("Nur ein Plan", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(_transport.Requests, r => !r.StartsWith("GET ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ImportPlanWithErrorsHasItsExitCode()
+    {
+        AddLabProfile();
+        _transport = SchemaServer()
+            .With(ImportPlannerTests.Lookup("dcim.regions", "slug", "asia"), 200, """{"count": 0, "results": []}""")
+            .With(ImportPlannerTests.Lookup("dcim.sites", "slug", "hq"), 200, """{"count": 0, "results": []}""");
+        string file = ImportFile("""
+            {"dcim.site": [{"$id": 4, "name": "HQ", "slug": "hq", "status": "active",
+                            "region": {"$ref": "dcim.region", "$id": 9, "$display": "Asia", "parent": null, "slug": "asia"}}]}
+            """);
+
+        var (exitCode, output, _) = await Run("import", "-p", "lab", "-i", file, "--mode", "create-only", "--json");
+
+        Assert.Equal(ExitCodes.PlanHasErrors, exitCode);
+        using JsonDocument json = JsonDocument.Parse(output);
+        Assert.Equal("create-only", json.RootElement.GetProperty("mode").GetString());
+        Assert.Equal(1, json.RootElement.GetProperty("counts").GetProperty("error").GetInt32());
+        JsonElement entry = json.RootElement.GetProperty("entries")[0];
+        Assert.Equal("error", entry.GetProperty("action").GetString());
+        Assert.Contains("asia", entry.GetProperty("messages")[0].GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImportRefusesAnUnknownMode()
+    {
+        AddLabProfile();
+        _transport = SchemaServer();
+
+        var (exitCode, _, _) = await Run("import", "-p", "lab", "-i", ImportFile("{}"), "--mode", "replace");
+
+        Assert.Equal(ExitCodes.InvalidUsage, exitCode);
+    }
+
     [Theory]
     [InlineData("--select", "dcim.nothing")]
     [InlineData("--filter", "nothing=1")]

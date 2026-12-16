@@ -1,0 +1,132 @@
+<aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.ImportWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                 xmlns:aw="https://anwa-soft.de/design/wpf"
+                 Style="{StaticResource AppWindow}"
+                 WindowStartupLocation="CenterOwner"
+                 Width="1100"
+                 Height="760"
+                 MinWidth="800"
+                 MinHeight="520">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource AnWaSoft.DialogButtonBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" Visibility="Collapsed" />
+                    <Button Content="Schließen" Click="OnCloseClick"
+                            Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
+                    <Button x:Name="PlanButton" Content="Plan erstellen" Click="OnPlanClick" MinWidth="120" IsDefault="True" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ProgressBar x:Name="Progress" Width="160" Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center" IsIndeterminate="True" />
+                    <TextBlock x:Name="ProgressText" Style="{StaticResource AnWaSoft.Text.Muted}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Background="{DynamicResource AnWaSoft.Brush.PanelBackground}">
+            <Grid Margin="{StaticResource AnWaSoft.Padding.Page}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="16" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Source and mode -->
+                <materialDesign:Card Grid.Row="0" Style="{StaticResource AnWaSoft.Card}">
+                    <StackPanel>
+                        <TextBlock Text="Import planen" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                        <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                                   Text="Der Plan vergleicht die Exportdatei mit dem Ziel und zeigt, was angelegt, geändert oder übersprungen würde. Im Ziel wird nichts geändert." />
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <Button Content="Datei …" Click="OnBrowseFileClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="8,0,8,0" />
+                                <Button Content="Ordner …" Click="OnBrowseFolderClick" Style="{StaticResource MaterialDesignOutlinedButton}" />
+                            </StackPanel>
+                            <TextBox x:Name="SourceBox"
+                                     materialDesign:HintAssist.Hint="Exportdatei oder Ordner mit Exportdateien"
+                                     Style="{StaticResource MaterialDesignFloatingHintTextBox}"
+                                     AutomationProperties.Name="Quelle" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="UpsertRadio" Content="Neue anlegen und vorhandene ändern" IsChecked="True" GroupName="Mode" Margin="0,0,24,0" />
+                            <RadioButton x:Name="CreateOnlyRadio" Content="Nur neue anlegen" GroupName="Mode" Margin="0,0,24,0" />
+                            <RadioButton x:Name="UpdateOnlyRadio" Content="Nur vorhandene ändern" GroupName="Mode" />
+                        </StackPanel>
+                    </StackPanel>
+                </materialDesign:Card>
+
+                <!-- Result -->
+                <materialDesign:Card Grid.Row="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <ComboBox x:Name="FilterCombo" DockPanel.Dock="Right" Width="220" SelectedIndex="0"
+                                      SelectionChanged="OnFilterChanged" AutomationProperties.Name="Anzeigen"
+                                      materialDesign:HintAssist.Hint="Anzeigen" Style="{StaticResource MaterialDesignFloatingHintComboBox}">
+                                <ComboBoxItem Content="Neu, Ändern und Fehler" />
+                                <ComboBoxItem Content="Nur Fehler" />
+                                <ComboBoxItem Content="Alle Objekte" />
+                            </ComboBox>
+                            <TextBlock Text="Plan" Style="{StaticResource AnWaSoft.Text.CardTitle}" VerticalAlignment="Bottom" />
+                        </DockPanel>
+
+                        <Border x:Name="ResultBanner" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.StatusBanner}" Visibility="Collapsed" Margin="0,12,0,0">
+                            <DockPanel>
+                                <materialDesign:PackIcon x:Name="ResultIcon" DockPanel.Dock="Left" Style="{StaticResource AnWaSoft.StatusIcon}"
+                                                         Margin="0,1,12,0" VerticalAlignment="Top" />
+                                <StackPanel>
+                                    <TextBlock x:Name="ResultTitle" Style="{StaticResource AnWaSoft.Text.Value}" />
+                                    <TextBlock x:Name="ResultMessage" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <ItemsControl x:Name="WarningList" DockPanel.Dock="Top" Margin="0,12,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <materialDesign:PackIcon DockPanel.Dock="Left" Style="{StaticResource AnWaSoft.StatusIcon}"
+                                                                 aw:StatusAssist.Kind="Warning" Margin="0,1,8,0" VerticalAlignment="Top" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <DataGrid x:Name="EntryGrid"
+                                  Margin="0,12,0,0"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserAddRows="False"
+                                  CanUserDeleteRows="False"
+                                  HeadersVisibility="Column"
+                                  SelectionMode="Single"
+                                  AutomationProperties.Name="Plan">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Schritt" Binding="{Binding Step}" Width="84" />
+                                <DataGridTextColumn Header="Aktion" Binding="{Binding Action}" Width="110" />
+                                <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="170" />
+                                <DataGridTextColumn Header="Objekt" Binding="{Binding Label}" Width="260">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </materialDesign:Card>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</aw:ChromeWindow>

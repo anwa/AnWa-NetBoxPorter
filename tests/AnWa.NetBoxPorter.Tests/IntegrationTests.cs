@@ -70,4 +70,24 @@ public sealed class IntegrationTests : IDisposable
             Assert.NotNull(device["device_type"]!["manufacturer"]!["slug"]);
         }
     }
+
+    [Fact]
+    public async Task PlanOfAnExportIntoItsOwnSourceChangesNothing()
+    {
+        (ProfileStore store, ConnectionProfile profile) = Profile();
+        using NetBoxClient client = new NetBoxClientFactory(store).Create(profile);
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        SchemaLoadResult loaded = await new SchemaCache(_temp.File("cache")).LoadAsync(client, refresh: false, cancellation);
+        ExportDocument document = await new Exporter(client, loaded.Catalog).ExportAsync(
+            new ExportRequest(["dcim.sites", "dcim.devices", "extras.tags"], [], WithDependencies: true), profile.Name, "test", cancellationToken: cancellation);
+        string file = _temp.File("roundtrip.yaml");
+        ExportFileWriter.Write(document, file, ExportFormat.Yaml);
+
+        AnWa.NetBoxPorter.Core.Import.ImportPlan plan = await new AnWa.NetBoxPorter.Core.Import.ImportPlanner(client, loaded.Catalog)
+            .PlanAsync(AnWa.NetBoxPorter.Core.Import.ImportSource.Load([file]), AnWa.NetBoxPorter.Core.Import.ImportMode.Upsert, cancellationToken: cancellation);
+
+        Assert.Equal(document.ObjectCount, plan.Entries.Count);
+        Assert.All(plan.Entries, e => Assert.True(e.Action == AnWa.NetBoxPorter.Core.Import.PlanAction.Unchanged,
+            $"{e.Type} {e.Label}: {e.Action} {AnWa.NetBoxPorter.Core.Import.PlanText.Details(e)}"));
+    }
 }

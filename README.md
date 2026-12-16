@@ -11,7 +11,7 @@ It comes as a command-line tool (`netbox-porter`) and a Windows application (`Ne
 | Connection profiles with encrypted tokens, connection test | available (0.1) |
 | Schema, endpoint list, export of endpoints and apps (JSON/YAML) | available (0.2) |
 | Natural keys, references, export with dependencies | available (0.3) |
-| Import plan (dry run) with dependency graph, cycles and diff | planned (0.4) |
+| Import plan (dry run) with dependency graph, cycles and diff | available (0.4) |
 | Import with `--apply` (create-only, upsert, update-only) | planned (0.5) |
 | Bulk requests, result log | planned (0.6) |
 
@@ -89,7 +89,8 @@ $env:NETBOX_TOKEN | netbox-porter profile add --name lab --url https://netbox.la
 | `profile test <name>` | Reads `/api/status/` and `/api/authentication-check/`: NetBox version, plugins, user, groups and directly assigned permissions |
 | `schema --profile <name> --out <file>` | Saves the OpenAPI schema of the instance as JSON |
 | `endpoints --profile <name> [--app <app>] [--refresh-schema]` | Lists the exportable endpoints |
-| `export --profile <name> --select <sel> [--filter <f>] [--format json\|yaml] --out <target> [--page-size <n>] [--refresh-schema]` | Exports objects to a file or a folder |
+| `export --profile <name> --select <sel> [--filter <f>] [--with-dependencies] [--format json\|yaml] --out <target> [--page-size <n>] [--refresh-schema]` | Exports objects to a file or a folder |
+| `import --profile <target> --in <file or folder> [--mode create-only\|upsert\|update-only] [--details] [--refresh-schema]` | Plans the import into the target; writes nothing |
 
 Global options:
 
@@ -107,7 +108,7 @@ Global options:
 | 1 | Unexpected error |
 | 2 | Invalid command line or input: unknown option or profile, invalid value or token format, unknown endpoint, filter that applies nowhere, export file not writable |
 | 3 | NetBox not usable: no connection, TLS error, timeout, token rejected or NetBox older than 4.5 |
-| 4 | The import plan contains errors or unresolved dependencies (from 0.4) |
+| 4 | The import plan contains errors or unresolved dependencies |
 | 5 | An import with `--apply` failed for some objects (from 0.5) |
 
 ## Endpoints and schema
@@ -144,20 +145,35 @@ The natural key identifies the target in any instance: `slug` for a site, `manuf
 
 `NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "Neu", "Bearbeiten" and "Entfernen" manage profiles; when editing, an empty token field keeps the stored token. "Verbindung testen" runs the same test as `profile test` and can be cancelled. The application follows the Windows light or dark mode.
 
+"Import planen …" opens the import window for the selected profile as target: an export file or folder, the mode, and the plan as a table with step, action, type, object and details (changed fields, fields of the second step, error messages), filtered to new, changed and failed objects, only errors, or all objects.
+
 "Exportieren …" opens the export window for the selected profile: a tree of apps and endpoints to check, a filter field (one filter per line, same syntax as `--filter`), "Abhängigkeiten mitexportieren", YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type, how many of them were added as dependencies, and the warnings.
 
 CLI and application share the same settings file and schema cache.
 
-## Planned import
-
-The following describes the planned behaviour of the next milestones; it is not available yet.
+## Import plan
 
 ```text
-netbox-porter import --profile lab --in ./export --mode upsert
-netbox-porter import --profile lab --in ./export --mode upsert --apply
+netbox-porter import --profile lab --in ./export
+netbox-porter import -p lab -i hq.yaml -i tags.json --mode create-only --details
+netbox-porter import -p lab -i ./export --json > plan.json
 ```
 
-An import without `--apply` only shows the plan: create, update (with field diff), skip or error per object, and unresolved dependencies.
+`import` compares export files with the target profile and shows what an import would do. It never writes to the target; applying the plan with `--apply` follows in version 0.5. Details, including the rules for keys, order and cycles, are in [docs/import.md](docs/import.md).
+
+- `--in` takes files and folders (every `.json`, `.yaml` and `.yml` file in a folder), several times. Exports of several runs can be combined; the same object in two files must have the same content.
+- Every object is looked up in the target by its natural key. Depending on `--mode` it is created, updated, left unchanged or skipped:
+
+  | Mode | Object missing in the target | Object exists |
+  |---|---|---|
+  | `upsert` (default) | create | update the changed fields, or unchanged |
+  | `create-only` | create | skip |
+  | `update-only` | skip | update the changed fields, or unchanged |
+
+- References are resolved against the import first (by `$id`) and then against the target (by natural key). A reference that is found in neither, a key that matches several target objects, a type the target does not know and a reference to an object that is not created are errors. Objects that depend on an object with an error are errors too.
+- The objects to create or update are ordered so that every object comes after the objects it refers to. Cycles (a device whose primary IP is an address of one of its own new interfaces) are broken by leaving an optional reference out on creation and setting it in a second step; `primary_ip4`, `primary_ip6`, `oob_ip` and `primary_mac_address` are deferred first.
+- The output lists the counts per type and all errors; `--details` lists every object that is created, updated, skipped or failed, in execution order, with the changed fields (`status: planned → active`). Fields that the target does not know are reported once and ignored.
+- The exit code is 4 when the plan has errors, otherwise 0.
 
 ## License
 
