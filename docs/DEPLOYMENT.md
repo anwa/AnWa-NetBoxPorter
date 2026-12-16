@@ -36,3 +36,4 @@ Versions 0.1.0 to 0.3.0 were tagged but have no MSI and no GitHub release.
 
 | Version | Commit | Date | SDK | MSI SHA-256 | Result |
 |---|---|---|---|---|---|
+| 0.4.0 | `f946bb2` | 2026-12-16 | 11.0.101 | `9E319025ED833BA64DF7607C625AD31C7C07B4DE4FC35BDA04886762C4E3724C` | Built from the tag in a clean worktree. Build without warnings, 318 tests passed (3 integration tests skipped there; they passed against docker3 before the merge), format check clean. The published CLI reports 0.4.0; the published application starts and shows 0.4.0 with the buttons "Exportieren …" and "Import planen …" (screenshot, dark mode). MSI properties checked read-only (name AnWa NetBoxPorter, version 0.4.0, manufacturer, UpgradeCode `60148946-03DB-4C78-AB34-E5A4F908000E`, per-machine, language 1031, 641 files with `NetBoxPorter.exe` and `cli\netbox-porter.exe`, no .pdb, Start menu shortcut, system `PATH` entry for the `cli` folder, 85 MB); not installed by the agent. |
