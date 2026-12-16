@@ -179,6 +179,11 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
             dependency.From.DependsOn.Add(dependency.To);
         }
 
+        foreach (Dependency dependency in dependencies.Where(d => d.From.Step > 0 && d.To.Step > 0 && d.To.Action == PlanAction.Create))
+        {
+            dependency.From.Requires.Add(dependency.To);
+        }
+
         plan.Context = new PlanContext(index, bySource, tags);
 
         plan.Entries.AddRange(order);

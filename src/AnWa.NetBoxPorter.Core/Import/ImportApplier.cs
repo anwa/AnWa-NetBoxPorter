@@ -43,12 +43,14 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
     /// <param name="progress">Receives the progress of both steps.</param>
     /// <param name="cancellationToken">Stops before the next request; the result names what was done.</param>
     /// <param name="batchSize">Objects per request, 1 to <see cref="MaxBatchSize"/>; 1 writes every object on its own.</param>
+    /// <param name="selection">The objects to write; null for all. Objects that are not selected are skipped.</param>
     public async Task<ImportResult> ApplyAsync(
         ImportPlan plan,
         bool skipErrors = false,
         IProgress<ApplyProgress>? progress = null,
         CancellationToken cancellationToken = default,
-        int batchSize = DefaultBatchSize)
+        int batchSize = DefaultBatchSize,
+        PlanSelection? selection = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentOutOfRangeException.ThrowIfLessThan(batchSize, 1);
@@ -57,6 +59,11 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         if (plan.HasErrors && !skipErrors)
         {
             throw new InvalidOperationException("The plan has errors.");
+        }
+
+        if (selection is not null && selection.Plan != plan)
+        {
+            throw new ArgumentException("The selection belongs to another plan.", nameof(selection));
         }
 
         var result = new ImportResult(plan) { BatchSize = batchSize, StartedAt = DateTimeOffset.Now };
@@ -79,6 +86,16 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
                     applied.Messages.AddRange(entry.Messages);
                     applied.Done = true;
                     break;
+                default:
+                    if (selection is not null && !selection.IsSelected(entry))
+                    {
+                        applied.Outcome = ApplyOutcome.Skipped;
+                        applied.NotSelected = true;
+                        applied.Messages.Add("Nicht ausgewählt.");
+                        applied.Done = true;
+                    }
+
+                    break;
             }
 
             results[entry] = applied;
@@ -86,7 +103,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         }
 
         var run = new Run(client, catalog, context, results, result, cancellationToken);
-        List<PlanEntry> ordered = plan.Entries.Where(e => e.Step > 0).OrderBy(e => e.Step).ToList();
+        List<PlanEntry> ordered = plan.Entries.Where(e => e.Step > 0 && !results[e].NotSelected).OrderBy(e => e.Step).ToList();
         List<ApplyEntry> current = [];
         try
         {
@@ -477,9 +494,14 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         private long TargetOf(PlanEntry entry)
         {
             ApplyEntry applied = _results[entry];
-            return applied.TargetId is { } id && applied.Outcome != ApplyOutcome.NotRun
-                ? id
-                : throw new UnresolvedReferenceException($"Hängt von {entry.Type} „{entry.Label}“ ab, das nicht importiert werden konnte.");
+            if (applied.TargetId is { } id && applied.Outcome != ApplyOutcome.NotRun)
+            {
+                return id;
+            }
+
+            throw new UnresolvedReferenceException(applied.NotSelected
+                ? $"Hängt von {entry.Type} „{entry.Label}“ ab, das nicht ausgewählt ist."
+                : $"Hängt von {entry.Type} „{entry.Label}“ ab, das nicht importiert werden konnte.");
         }
 
         private ObjectTypeInfo Type(PlanEntry entry) => _catalog.Find(entry.Type)!;

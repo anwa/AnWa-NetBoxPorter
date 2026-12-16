@@ -66,6 +66,75 @@ public sealed class ImportApplierTests
         };
     }
 
+    private static async Task<(ImportPlan Plan, NetBoxClient Client)> Plan(RecordedTransport transport, ImportSet set)
+    {
+        var client = new NetBoxClient(transport);
+        return (await new ImportPlanner(client, SchemaFixture.Catalog).PlanAsync(set, ImportMode.Upsert, cancellationToken: TestContext.Current.CancellationToken), client);
+    }
+
+    private static ImportSet ParentAndChildren() =>
+        Set(("dcim.region", RegionJson(1, "a")), ("dcim.region", RegionJson(2, "b", "a")), ("dcim.region", RegionJson(3, "c", "a")));
+
+    [Fact]
+    public async Task ASelectionKeepsNewObjectsTogetherWithWhatTheyNeed()
+    {
+        (ImportPlan plan, NetBoxClient client) = await Plan(NoRegions("a", "b", "c"), ParentAndChildren());
+        using (client)
+        {
+            var selection = new PlanSelection(plan);
+            PlanEntry a = plan.Entries.Single(e => e.SourceId == 1), b = plan.Entries.Single(e => e.SourceId == 2);
+            Assert.Equal(3, selection.Count);
+
+            Assert.Equal([1L, 2L, 3L], selection.Set(a, false).Select(e => e.SourceId).Order());
+            Assert.Equal(0, selection.Count);
+
+            Assert.Equal([b, a], selection.Set(b, true));
+            Assert.False(selection.IsSelected(plan.Entries.Single(e => e.SourceId == 3)));
+            Assert.Empty(selection.Set(b, true));
+
+            selection.SelectAll();
+            Assert.Equal(3, selection.Count);
+            selection.SelectNone();
+            Assert.Equal(0, selection.CountOf(PlanAction.Create));
+        }
+    }
+
+    [Fact]
+    public async Task OnlySelectedObjectsAreWritten()
+    {
+        RecordedTransport transport = NoRegions("a", "b", "c").Answering(HttpMethod.Post, "api/dcim/regions/", CreateRegions());
+        (ImportPlan plan, NetBoxClient client) = await Plan(transport, ParentAndChildren());
+        using (client)
+        {
+            var selection = new PlanSelection(plan);
+            selection.Set(plan.Entries.Single(e => e.SourceId == 3), false);
+
+            ImportResult result = await new ImportApplier(client, SchemaFixture.Catalog).ApplyAsync(
+                plan, cancellationToken: TestContext.Current.CancellationToken, selection: selection);
+
+            Assert.Equal(2, transport.Writes.Count);
+            Assert.DoesNotContain(transport.Writes, w => w.Contains("\"slug\":\"c\"", StringComparison.Ordinal));
+            ApplyEntry c = result.Entries.Single(e => e.Plan.SourceId == 3);
+            Assert.Equal(ApplyOutcome.Skipped, c.Outcome);
+            Assert.True(c.NotSelected);
+            Assert.Equal(2, result.Count(ApplyOutcome.Created));
+            Assert.False(result.HasFailures);
+        }
+    }
+
+    [Fact]
+    public async Task ASelectionOfAnotherPlanIsRefused()
+    {
+        (ImportPlan plan, NetBoxClient client) = await Plan(NoRegions("a", "b", "c"), ParentAndChildren());
+        (ImportPlan other, NetBoxClient otherClient) = await Plan(NoRegions("a", "b", "c"), ParentAndChildren());
+        using (client)
+        using (otherClient)
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => new ImportApplier(client, SchemaFixture.Catalog).ApplyAsync(
+                plan, cancellationToken: TestContext.Current.CancellationToken, selection: new PlanSelection(other)));
+        }
+    }
+
     [Fact]
     public async Task IndependentObjectsOfOneTypeAreCreatedWithOneRequest()
     {

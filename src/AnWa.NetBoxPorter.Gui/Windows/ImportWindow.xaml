@@ -9,6 +9,9 @@
                  Height="760"
                  MinWidth="800"
                  MinHeight="520">
+    <aw:ChromeWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </aw:ChromeWindow.Resources>
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Style="{StaticResource AnWaSoft.DialogButtonBar}">
             <DockPanel>
@@ -71,6 +74,13 @@
                 <materialDesign:Card Grid.Row="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top">
+                            <StackPanel x:Name="SelectionPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom"
+                                        Margin="16,0,0,0" Visibility="Collapsed">
+                                <Button Content="Alle" Click="OnSelectAllClick" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"
+                                        ToolTip="Alle Objekte zum Übernehmen auswählen" />
+                                <Button Content="Keine" Click="OnSelectNoneClick" Style="{StaticResource MaterialDesignOutlinedButton}"
+                                        ToolTip="Kein Objekt auswählen" />
+                            </StackPanel>
                             <ComboBox x:Name="FilterCombo" DockPanel.Dock="Right" Width="220" SelectedIndex="0"
                                       SelectionChanged="OnFilterChanged" AutomationProperties.Name="Anzeigen"
                                       materialDesign:HintAssist.Hint="Anzeigen" Style="{StaticResource MaterialDesignFloatingHintComboBox}">
@@ -91,6 +101,9 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+
+                        <TextBlock x:Name="SelectionText" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap"
+                                   Margin="0,12,0,0" Visibility="Collapsed" />
 
                         <ItemsControl x:Name="WarningList" DockPanel.Dock="Top" Margin="0,12,0,0">
                             <ItemsControl.ItemTemplate>
@@ -114,6 +127,16 @@
                                   SelectionMode="Single"
                                   AutomationProperties.Name="Plan">
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn x:Name="SelectColumn" Header="Übern." Width="72" Visibility="Collapsed">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      Visibility="{Binding Selectable, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                      HorizontalAlignment="Center" Focusable="False"
+                                                      AutomationProperties.Name="{Binding Label, StringFormat=Übernehmen: {0}}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Schritt" Binding="{Binding Step}" Width="84" />
                                 <DataGridTextColumn x:Name="ActionColumn" Header="Aktion" Binding="{Binding Action}" Width="130" />
                                 <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="170" />

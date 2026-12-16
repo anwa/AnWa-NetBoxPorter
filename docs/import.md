@@ -65,6 +65,10 @@ When NetBox creates a device or a module, it also creates the components defined
 
 Before such a component of a device or module that this import created is created, the target is searched for a component of the same type with the same device and name; the components of a device are read once per type. If there is exactly one, it is updated with all imported fields instead of being created again, and the result marks it as taken over ("Von NetBox aus der Vorlage angelegt").
 
+### Selection
+
+In the import window, every object that the plan creates or updates can be selected or deselected; all of them are selected at first. Objects that are not selected are not written and are reported as skipped with "Nicht ausgewählt". An object refers to new objects of the import by their ID in the target, which only exists once they are created, so the selection keeps them together: selecting an object also selects the new objects it refers to (also in fields of the second step), and deselecting a new object also deselects every object that refers to it. Objects that already exist in the target are referred to by their existing ID and are not affected. The command line always writes all objects of the plan.
+
 ### Errors
 
 - When NetBox rejects a request (validation error, missing permission), the object fails with NetBox's message. Objects that refer to it and are not yet written fail with "Hängt von … ab"; the import continues with all other objects. A deferred field that cannot be set marks the object as failed although it exists.
@@ -94,12 +98,12 @@ Before such a component of a device or module that this import created is create
   "warnings": [],
   "entries": [
     {"step": 1, "type": "dcim.interface", "sourceId": 2, "label": "hq / sw1 / eth1", "planned": "update", "outcome": "updated",
-     "targetId": 1567, "adopted": false, "changes": [{"field": "description", "old": "", "new": "Server"}], "deferred": [], "messages": []}
+     "targetId": 1567, "adopted": false, "notSelected": false, "changes": [{"field": "description", "old": "", "new": "Server"}], "deferred": [], "messages": []}
   ]
 }
 ```
 
-`planned` is the action of the plan (`create`, `update`, `unchanged`, `skip`, `error`), `outcome` what happened (`created`, `updated`, `unchanged`, `skipped`, `failed`, `notRun`). `adopted` marks components that NetBox had created from a template. The entries are in the order of the plan. The log contains the profile name, never the URL or the token.
+`planned` is the action of the plan (`create`, `update`, `unchanged`, `skip`, `error`), `outcome` what happened (`created`, `updated`, `unchanged`, `skipped`, `failed`, `notRun`). `adopted` marks components that NetBox had created from a template, `notSelected` objects that were deselected in the import window. The entries are in the order of the plan. The log contains the profile name, never the URL or the token.
 
 ## Known limits
 

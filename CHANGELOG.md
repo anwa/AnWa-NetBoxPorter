@@ -2,6 +2,13 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- Selection in the import window: every object that the plan creates or updates has a check box, "Alle" and "Keine" select all or no objects. Only the selected objects are written; the others are reported as skipped ("Nicht ausgewählt"). A new object is always written together with the new objects it refers to: selecting it also selects them, deselecting one of them also deselects the objects that need it.
+- Result log: `notSelected` per object.
+
 ## [0.6.0] - 2026-12-16
 
 ### Added
