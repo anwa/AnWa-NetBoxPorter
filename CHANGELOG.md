@@ -2,6 +2,12 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] - 2026-12-28
+
+### Security
+
+- YamlDotNet updated to 18.1.2: a prepared YAML file could crash the application when it was imported (GHSA-r5w3-c3gf-w53h).
+
 ## [0.9.0] - 2026-12-16
 
 ### Added
