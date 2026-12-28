@@ -2,6 +2,12 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.2] - 2026-12-28
+
+### Fixed
+
+- Started at the end of the setup, the application window opened behind the setup and other windows. It now comes to the front.
+
 ## [0.9.1] - 2026-12-28
 
 ### Security
