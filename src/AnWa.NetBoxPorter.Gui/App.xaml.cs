@@ -50,7 +50,18 @@ public partial class App : Application
 
         MainWindow main = _services.GetRequiredService<MainWindow>();
         MainWindow = main;
+        // The window brings itself to the front once, also when another process (for example the setup) started it.
+        main.Topmost = true;
+        main.ContentRendered += OnFirstRendered;
         main.Show();
+    }
+
+    private static void OnFirstRendered(object? sender, EventArgs e)
+    {
+        var window = (Window)sender!;
+        window.ContentRendered -= OnFirstRendered;
+        window.Activate();
+        window.Topmost = false;
     }
 
     protected override void OnExit(ExitEventArgs e)
