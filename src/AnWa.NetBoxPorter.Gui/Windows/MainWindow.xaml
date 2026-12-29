@@ -1,33 +1,44 @@
 <aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.MainWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 xmlns:help="clr-namespace:AnWa.NetBoxPorter.Gui.Help"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
                  Style="{StaticResource AppWindow}"
+                 help:HelpContext.Topic="verbindungsprofile"
                  Title="AnWa NetBoxPorter"
                  Width="1100"
                  Height="680"
                  MinWidth="820"
                  MinHeight="480"
                  WindowStartupLocation="CenterScreen">
-    <!-- Theme, manual and about in the title bar -->
+    <!-- Theme, language, manual and about in the title bar -->
     <aw:ChromeWindow.TitleBarContent>
         <StackPanel Orientation="Horizontal">
             <Button x:Name="ThemeButton"
                     Style="{StaticResource AnWaSoft.TitleBarButton}"
                     Click="OnThemeClick"
-                    AutomationProperties.Name="Design">
+                    AutomationProperties.Name="{w:Text 'Theme'}">
                 <materialDesign:PackIcon x:Name="ThemeIcon" Kind="ThemeLightDark" Width="22" Height="22" />
             </Button>
+            <Button x:Name="LanguageButton"
+                    Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Click="OnLanguageClick"
+                    ToolTip="{w:Text 'Language: English (click for German)'}"
+                    AutomationProperties.Name="{w:Text 'Language'}">
+                <materialDesign:PackIcon Kind="Translate" Width="22" Height="22" />
+            </Button>
             <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Focusable="False"
                     Click="OnManualClick"
-                    ToolTip="Handbuch (F1)"
-                    AutomationProperties.Name="Handbuch">
-                <materialDesign:PackIcon Kind="BookOpenVariant" Width="22" Height="22" />
+                    ToolTip="{w:Text 'Manual (F1)'}"
+                    AutomationProperties.Name="{w:Text 'Manual'}">
+                <materialDesign:PackIcon Kind="HelpCircleOutline" Width="22" Height="22" />
             </Button>
             <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
                     Click="OnAboutClick"
-                    ToolTip="Über AnWa NetBoxPorter"
+                    ToolTip="{w:Text 'About AnWa NetBoxPorter'}"
                     AutomationProperties.Name="Info">
                 <materialDesign:PackIcon Kind="InformationOutline" Width="22" Height="22" />
             </Button>
@@ -44,12 +55,12 @@
             <!-- Profiles -->
             <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Verbindungsprofile" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{w:Text 'Connection profiles'}" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
-                        <Button Content="Neu" Click="OnAddClick" MinWidth="88" Margin="0,0,8,0" />
-                        <Button x:Name="EditButton" Content="Bearbeiten" Click="OnEditClick"
+                        <Button Content="{w:Text 'New'}" Click="OnAddClick" MinWidth="88" Margin="0,0,8,0" />
+                        <Button x:Name="EditButton" Content="{w:Text 'Edit'}" Click="OnEditClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
-                        <Button x:Name="RemoveButton" Content="Entfernen" Click="OnRemoveClick"
+                        <Button x:Name="RemoveButton" Content="{w:Text 'Remove'}" Click="OnRemoveClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" />
                     </StackPanel>
                     <Grid>
@@ -57,7 +68,7 @@
                                  Margin="0,8,0,0"
                                  SelectionChanged="OnProfileSelectionChanged"
                                  MouseDoubleClick="OnProfileDoubleClick"
-                                 AutomationProperties.Name="Verbindungsprofile">
+                                 AutomationProperties.Name="{w:Text 'Connection profiles'}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="0,2">
@@ -68,7 +79,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock x:Name="EmptyHint"
-                                   Text="Noch keine Profile. Mit „Neu“ eine NetBox-Verbindung anlegen."
+                                   Text="{w:Text 'No profiles yet. Create a NetBox connection with “New”.'}"
                                    Style="{StaticResource AnWaSoft.Text.Muted}"
                                    TextWrapping="Wrap"
                                    Margin="0,12,0,0" />
@@ -77,16 +88,16 @@
             </materialDesign:Card>
 
             <!-- Details and connection test -->
-            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch" help:HelpContext.Topic="verbindung-testen">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Verbindungstest" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{w:Text 'Connection test'}" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,12">
-                        <Button x:Name="TestButton" Content="Verbindung testen" Click="OnTestClick" Margin="0,0,8,0" />
-                        <Button x:Name="ExportButton" Content="Exportieren …" Click="OnExportClick"
+                        <Button x:Name="TestButton" Content="{w:Text 'Test connection'}" Click="OnTestClick" Margin="0,0,8,0" />
+                        <Button x:Name="ExportButton" Content="{w:Text 'Export …'}" Click="OnExportClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
-                        <Button x:Name="ImportButton" Content="Importieren …" Click="OnImportClick"
+                        <Button x:Name="ImportButton" Content="{w:Text 'Import …'}" Click="OnImportClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
-                        <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
+                        <Button x:Name="CancelButton" Content="{w:Text 'Cancel'}" Click="OnCancelClick"
                                 Style="{StaticResource MaterialDesignOutlinedButton}" Visibility="Collapsed" />
                         <ProgressBar x:Name="TestProgress" IsIndeterminate="True" Width="120" Margin="12,0,0,0"
                                      Visibility="Collapsed" VerticalAlignment="Center" />
@@ -105,11 +116,11 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <TextBlock x:Name="ProfileLabel" Text="Profil" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
+                            <TextBlock x:Name="ProfileLabel" Text="{w:Text 'Profile'}" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
                             <Grid x:Name="ProfileDetails" Margin="0,4,0,12" />
                             <TextBlock x:Name="ServerLabel" Text="NetBox" Style="{StaticResource AnWaSoft.Text.SectionLabel}" Visibility="Collapsed" />
                             <Grid x:Name="ServerDetails" Margin="0,4,0,12" />
-                            <TextBlock x:Name="WarningsLabel" Text="Hinweise" Style="{StaticResource AnWaSoft.Text.SectionLabel}" Visibility="Collapsed" />
+                            <TextBlock x:Name="WarningsLabel" Text="{w:Text 'Notes'}" Style="{StaticResource AnWaSoft.Text.SectionLabel}" Visibility="Collapsed" />
                             <ItemsControl x:Name="WarningList" Margin="0,4,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>

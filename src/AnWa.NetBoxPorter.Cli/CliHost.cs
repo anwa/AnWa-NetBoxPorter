@@ -44,14 +44,14 @@ internal sealed class CliHost(
     /// <remarks>Options belong to one command tree, so every host creates its own.</remarks>
     public Option<bool> Verbose { get; } = new("--verbose", "-v")
     {
-        Description = "Ausführliche Ausgabe mit den HTTP-Anfragen auf stderr",
+        Description = L.T("Detailed output with the HTTP requests on stderr"),
         Recursive = true,
     };
 
     /// <summary>Global option: machine-readable JSON on stdout instead of tables.</summary>
     public Option<bool> Json { get; } = new("--json")
     {
-        Description = "Ergebnis als JSON auf stdout ausgeben",
+        Description = L.T("Write the result as JSON to stdout"),
         Recursive = true,
     };
 
@@ -73,9 +73,9 @@ internal sealed class CliHost(
 
     public void WriteJson<T>(T value) => Output.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
 
-    public void WriteError(string message) => Error.MarkupLineInterpolated($"[red]Fehler:[/] {message}");
+    public void WriteError(string message) => Error.MarkupLineInterpolated(L.I($"[red]Error:[/] {message}"));
 
-    public void WriteWarning(string message) => Error.MarkupLineInterpolated($"[yellow]Warnung:[/] {message}");
+    public void WriteWarning(string message) => Error.MarkupLineInterpolated(L.I($"[yellow]Warning:[/] {message}"));
 
     private ILoggerFactory CreateLoggerFactory(bool verbose) => !verbose
         ? LoggerFactory.Create(_ => { })

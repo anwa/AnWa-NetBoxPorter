@@ -54,7 +54,7 @@ internal static class ExecutionOrder
                     string fields = string.Join(", ", inside.Select(e => $"{e.From.Type}.{e.Field}").Distinct(StringComparer.Ordinal));
                     foreach (PlanEntry member in members)
                     {
-                        member.Fail($"Zyklus ohne optionales Feld, das nachträglich gesetzt werden kann ({fields}).");
+                        member.Fail(L.F($"Cycle without an optional field that can be set afterwards ({fields})."));
                         removed.Add(member);
                     }
 

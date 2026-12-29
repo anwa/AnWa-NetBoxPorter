@@ -24,7 +24,7 @@ public sealed class DpapiSecretProtector : ISecretProtector
         }
         catch (CryptographicException ex)
         {
-            throw new SecretProtectionException("Der Token konnte nicht verschlüsselt werden.", ex);
+            throw new SecretProtectionException(L.T("The token could not be encrypted."), ex);
         }
         finally
         {
@@ -50,7 +50,7 @@ public sealed class DpapiSecretProtector : ISecretProtector
         catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
             throw new SecretProtectionException(
-                "Der gespeicherte Token kann nicht entschlüsselt werden (anderer Windows-Benutzer oder anderer Rechner?). Bitte den Token im Profil neu setzen.",
+                L.T("The stored token cannot be decrypted (another Windows user or another computer?). Please set the token in the profile again."),
                 ex);
         }
     }

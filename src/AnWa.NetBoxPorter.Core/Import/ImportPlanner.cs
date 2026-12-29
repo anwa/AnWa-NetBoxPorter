@@ -54,7 +54,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
                 bySource[new ObjectRef(typeName, id)] = entry;
                 if (type is null)
                 {
-                    entry.Fail($"Den Typ {typeName} gibt es im Ziel nicht (Plugin oder andere NetBox-Version).");
+                    entry.Fail(L.F($"The target does not have the type {typeName} (plugin or another NetBox version)."));
                     continue;
                 }
 
@@ -80,7 +80,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
 
         if (unknownFields.Count > 0)
         {
-            plan.Warnings.Add($"Felder, die das Ziel nicht kennt, werden ignoriert: {string.Join(", ", unknownFields)}.");
+            plan.Warnings.Add(L.F($"Fields that the target does not know are ignored: {string.Join(", ", unknownFields)}."));
         }
 
         // The references of every object; those outside the import are looked up in the target.
@@ -106,7 +106,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
             string ids = string.Join(", ", duplicates.Select(e => e.SourceId));
             foreach (PlanEntry entry in duplicates)
             {
-                entry.Fail($"Der Schlüssel kommt im Import mehrfach vor ($id {ids}).");
+                entry.Fail(L.F($"The key occurs more than once in the import ($id {ids})."));
             }
         }
 
@@ -131,22 +131,22 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
                 }
                 else if (use.Key is null)
                 {
-                    entry.Fail($"{use.Field}: Verweis auf {use.Type} {use.Text} ohne Schlüssel; er ist nur innerhalb des Exports auflösbar.");
+                    entry.Fail(L.F($"{use.Field}: reference to {use.Type} {use.Text} without a key; it can only be resolved within the export."));
                 }
                 else if (catalog.Find(use.Type) is null)
                 {
-                    entry.Fail($"{use.Field}: den Typ {use.Type} gibt es im Ziel nicht.");
+                    entry.Fail(L.F($"{use.Field}: the target does not have the type {use.Type}."));
                 }
                 else
                 {
                     int count = index.Find(use.Type, use.Key).Count;
                     if (count == 0)
                     {
-                        entry.Fail($"{use.Field}: {use.Type} „{use.Text}“ fehlt im Ziel und im Import.");
+                        entry.Fail(L.F($"{use.Field}: {use.Type} “{use.Text}” is missing in the target and in the import."));
                     }
                     else if (count > 1)
                     {
-                        entry.Fail($"{use.Field}: {use.Type} „{use.Text}“ ist im Ziel nicht eindeutig ({count} Objekte).");
+                        entry.Fail(L.F($"{use.Field}: {use.Type} “{use.Text}” is ambiguous in the target ({count} objects)."));
                     }
                 }
             }
@@ -170,7 +170,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
         {
             if (uses[entry].FirstOrDefault(u => u.Field is "device" or "module" && u.Internal is { Action: PlanAction.Create }) is { } parent)
             {
-                entry.Messages.Add($"Wenn NetBox es beim Anlegen von {parent.Type} „{parent.Internal!.Label}“ aus der Vorlage anlegt, werden nur seine Felder übernommen.");
+                entry.Messages.Add(L.F($"If NetBox creates it from the template together with {parent.Type} “{parent.Internal!.Label}”, only its fields are applied."));
             }
         }
 
@@ -200,12 +200,12 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
             if (mode == ImportMode.UpdateOnly)
             {
                 entry.Action = PlanAction.Skip;
-                entry.Messages.Add("Ohne natürlichen Schlüssel kann das Objekt im Ziel nicht gefunden werden.");
+                entry.Messages.Add(L.T("Without a natural key the object cannot be found in the target."));
             }
             else
             {
                 entry.Action = PlanAction.Create;
-                entry.Messages.Add("Ohne natürlichen Schlüssel wird das Objekt immer neu angelegt.");
+                entry.Messages.Add(L.T("Without a natural key the object is always created again."));
             }
 
             return;
@@ -214,7 +214,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
         IReadOnlyList<TargetObject> found = index.Find(entry.Type, entry.Key);
         if (found.Count > 1)
         {
-            entry.Fail($"Im Ziel gibt es {found.Count} Objekte mit diesem Schlüssel (IDs {string.Join(", ", found.Select(f => f.Id))}).");
+            entry.Fail(L.F($"The target has {found.Count} objects with this key (IDs {string.Join(", ", found.Select(f => f.Id))})."));
         }
         else if (found.Count == 1)
         {
@@ -222,7 +222,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
             if (mode == ImportMode.CreateOnly)
             {
                 entry.Action = PlanAction.Skip;
-                entry.Messages.Add("Im Ziel vorhanden.");
+                entry.Messages.Add(L.T("Exists in the target."));
             }
             else
             {
@@ -233,7 +233,7 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
         else if (mode == ImportMode.UpdateOnly)
         {
             entry.Action = PlanAction.Skip;
-            entry.Messages.Add("Im Ziel nicht vorhanden.");
+            entry.Messages.Add(L.T("Does not exist in the target."));
         }
         else
         {
@@ -252,12 +252,12 @@ public sealed class ImportPlanner(NetBoxClient client, SchemaCatalog catalog)
                 PlanEntry to = dependency.To;
                 if (to.Action == PlanAction.Error)
                 {
-                    dependency.From.Fail($"{dependency.Field}: hängt von {to.Type} „{to.Label}“ ab, das nicht importiert werden kann.");
+                    dependency.From.Fail(L.F($"{dependency.Field}: depends on {to.Type} “{to.Label}”, which cannot be imported."));
                     changed = true;
                 }
                 else if (to.Action == PlanAction.Skip && to.TargetId is null)
                 {
-                    dependency.From.Fail($"{dependency.Field}: {to.Type} „{to.Label}“ wird nicht angelegt (Modus {ModeName(mode)}).");
+                    dependency.From.Fail(L.F($"{dependency.Field}: {to.Type} “{to.Label}” is not created (mode {ModeName(mode)})."));
                     changed = true;
                 }
             }

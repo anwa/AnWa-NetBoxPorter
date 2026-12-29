@@ -1,8 +1,10 @@
 # AnWa NetBoxPorter
 
+**English** | [Deutsch](README.de.md)
+
 AnWa NetBoxPorter moves data between NetBox instances. It reads objects through the NetBox REST API, writes them to JSON or YAML files and imports these files into another NetBox. References between objects are written as natural keys (for example a site by its slug) instead of numeric IDs, because IDs differ between instances.
 
-It comes as a command-line tool (`netbox-porter`) and a Windows application (`NetBoxPorter`). The user interface is German.
+It comes as a command-line tool (`netbox-porter`) and a Windows application (`NetBoxPorter`). The user interface is available in German (default) and English. The [manual](docs/manual/manual.en.md) is also built into the application.
 
 ## Features
 
@@ -46,7 +48,7 @@ netbox-porter import -p lab -i hq.yaml --details
 netbox-porter import -p lab -i hq.yaml --apply --log hq-import.json
 ```
 
-In the Windows application the same steps are "Neu" (profile), "Exportieren …" and "Importieren …" with "Plan erstellen" and "Übernehmen".
+In the Windows application the same steps are "New" (profile), "Export …" and "Import …" with "Create plan" and "Apply".
 
 ## Building
 
@@ -80,6 +82,18 @@ Profiles are stored in `%APPDATA%\AnWa\NetBoxPorter\settings.json`. The token is
 
 Plain `http://` and disabled certificate checks are allowed, but every save and test shows a warning.
 
+### Other data folder
+
+The environment variable `ANWA_NETBOXPORTER_DATA` replaces both per-user folders with one folder of your choice, for the Windows application and the command line, for example for test runs that must not touch the real profiles. The folder then holds `settings.json` and `schema-cache`; it is created when something is saved. A relative path starts at the current folder, and an empty value means the default folders. Existing profiles are not copied.
+
+```powershell
+$env:ANWA_NETBOXPORTER_DATA = 'D:\Temp\netbox-porter-test'
+netbox-porter profile list
+& 'C:\Program Files\AnWa NetBoxPorter\NetBoxPorter.exe'
+```
+
+Tokens are encrypted with DPAPI in this folder too. The variable takes only the folder, never a token.
+
 ## Command line
 
 ```text
@@ -107,9 +121,13 @@ $env:NETBOX_TOKEN | netbox-porter profile add --name lab --url https://netbox.la
 | `endpoints --profile <name> [--app <app>] [--refresh-schema]` | Lists the exportable endpoints |
 | `export --profile <name> --select <sel> [--filter <f>] [--with-dependencies] [--format json\|yaml] --out <target> [--page-size <n>] [--refresh-schema]` | Exports objects to a file or a folder |
 | `import --profile <target> --in <file or folder> [--mode create-only\|upsert\|update-only] [--details] [--apply [--yes] [--skip-errors] [--batch-size <n>] [--log <file>]] [--refresh-schema]` | Plans the import into the target; with `--apply` carries it out |
+| `language [de\|en]` | Shows or saves the language of the command line and the Windows application |
+
+The output is German by default. `language en` switches to English for the command line and the Windows application; JSON property names, exit codes and the names of commands and options are the same in both languages.
 
 Global options:
 
+- `--language de|en` sets the language for this call only.
 - `--json` writes the result as JSON to stdout (errors as `{"error": …, "exitCode": …}`).
 - `--verbose` / `-v` logs the HTTP requests (method, path, status, duration; never headers) to stderr.
 - `--help` and `--version`.
@@ -131,7 +149,7 @@ Global options:
 
 NetBoxPorter reads the endpoints and fields from the OpenAPI schema of each instance (`/api/schema/`); nothing about the NetBox data model is built in. An endpoint is exportable when it lists objects and accepts new ones. Not exportable are read-only endpoints (jobs, object changes, …), plugin endpoints and `users.tokens`, which holds secrets.
 
-NetBox generates the schema on every request, which takes seconds and returns about 15 MB. NetBoxPorter therefore keeps it per NetBox version and plugin list in `%LOCALAPPDATA%\AnWa\NetBoxPorter\schema-cache`. `--refresh-schema` (or "Schema neu laden" in the application) loads it again.
+NetBox generates the schema on every request, which takes seconds and returns about 15 MB. NetBoxPorter therefore keeps it per NetBox version and plugin list in `%LOCALAPPDATA%\AnWa\NetBoxPorter\schema-cache`. `--refresh-schema` (or "Reload schema" in the application) loads it again.
 
 ```text
 netbox-porter endpoints --profile lab
@@ -159,15 +177,15 @@ The natural key identifies the target in any instance: `slug` for a site, `manuf
 
 ## Windows application
 
-`NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "Neu", "Bearbeiten" and "Entfernen" manage profiles; when editing, an empty token field keeps the stored token. "Verbindung testen" runs the same test as `profile test` and can be cancelled.
+`NetBoxPorter.exe` shows the profiles on the left and the connection test on the right. "New", "Edit" and "Remove" manage profiles; when editing, an empty token field keeps the stored token. "Test connection" runs the same test as `profile test` and can be cancelled.
 
-The title bar holds three buttons: the theme (following Windows, light or dark; saved in the settings file), the manual (also F1) with page list and search, and the about window with version, paths and license.
+The title bar holds four buttons: the theme (following Windows, light or dark), the language (German or English), the [manual](docs/manual/manual.en.md) and the about window with version, paths and license. Theme and language are saved in the settings file; to switch the language, the export and import windows must be closed. F1 opens the manual in every window, also in dialogs, at the topic of the focused field; the manual has a list of topics, a full-text search (Ctrl+F) and a way back after a link.
 
-"Importieren …" opens the import window for the selected profile as target. "Exportdatei laden" at the top reads an export file or folder; choosing one with "Datei …" or "Ordner …" loads it, "Laden" loads a typed path. The object types of the loaded files are listed on the left with their object counts (by NetBox menu or API app, see below); only the checked types are planned. On the right are the mode and the plan as a table with step, action, type, object and details (changed fields, fields of the second step, error messages), filtered to new, changed and failed objects, only errors, or all objects. "Übernehmen" carries out the plan after a confirmation and then shows the result per object in the same table; with errors in the plan it is only available when "Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen" is checked. Every object that would be created or changed has a check box; "Alle übernehmen" and "Keine übernehmen" above the table select all or none, and only the selected objects are written. Selecting a new object also selects the new objects it refers to, and deselecting a new object also deselects the objects that refer to it, because they cannot be written without it. Changing the file, the checked object types or the mode requires a new plan, which selects all objects again. After an import, "Protokoll speichern …" writes the result log.
+"Import …" opens the import window for the selected profile as target. "Load export file" at the top reads an export file or folder; choosing one with "File …" or "Folder …" loads it, "Load" loads a typed path. The object types of the loaded files are listed on the left with their object counts (by NetBox menu or API app, see below); only the checked types are planned. On the right are the mode and the plan as a table with step, action, type, object and details (changed fields, fields of the second step, error messages), filtered to new, changed and failed objects, only errors, or all objects. "Apply" carries out the plan after a confirmation and then shows the result per object in the same table; with errors in the plan it is only available when "If the plan has errors, import the objects without errors anyway" is checked. Every object that would be created or changed has a check box; "Import all" and "Import none" above the table select all or none, and only the selected objects are written. Selecting a new object also selects the new objects it refers to, and deselecting a new object also deselects the objects that refer to it, because they cannot be written without it. Changing the file, the checked object types or the mode requires a new plan, which selects all objects again. After an import, "Save log …" writes the result log.
 
-"Exportieren …" opens the export window for the selected profile: a tree of endpoints to check, a filter field (one filter per line, same syntax as `--filter`), "Abhängigkeiten mitexportieren", YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type, how many of them were added as dependencies, and the warnings.
+"Export …" opens the export window for the selected profile: a tree of endpoints to check, a filter field (one filter per line, same syntax as `--filter`), "Export dependencies too", YAML or JSON, one file or one folder, and the target. Schema loading and export run in the background, show progress and can be cancelled; the result lists the objects per type, how many of them were added as dependencies, and the warnings.
 
-In the export and the import window, "NetBox-Menü" and "API" above the tree choose how object types are shown: like the menu of the NetBox web interface (for example "Geräte › Gerätekomponenten › Schnittstellen"; object types the menu does not list are under "Weitere"), or by API app and endpoint. The checked types stay checked when switching, and the choice is saved. The menu is generated from the NetBox source with `tools/generate-netbox-menu.py`.
+In the export and the import window, "NetBox menu" and "API" above the tree choose how object types are shown: like the menu of the NetBox web interface (for example "Devices › Device Components › Interfaces"; object types the menu does not list are under "Other"), or by API app and endpoint. The checked types stay checked when switching, and the choice is saved. The menu is generated from the NetBox source with `tools/generate-netbox-menu.py`.
 
 CLI and application share the same settings file and schema cache.
 

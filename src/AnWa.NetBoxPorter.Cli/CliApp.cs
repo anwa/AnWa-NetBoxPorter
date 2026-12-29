@@ -12,15 +12,17 @@ internal static class CliApp
 {
     public static async Task<int> RunAsync(string[] args, CliHost host)
     {
-        var root = new RootCommand($"AnWa NetBoxPorter {AppVersion.Current} – NetBox-Daten exportieren und in eine andere NetBox importieren.")
+        var root = new RootCommand(L.F($"AnWa NetBoxPorter {AppVersion.Current} – export NetBox data and import it into another NetBox."))
         {
             host.Verbose,
             host.Json,
+            LanguageCommand.Option(),
             ProfileCommands.Create(host),
             SchemaCommands.Create(host),
             ExportCommands.Endpoints(host),
             ExportCommands.Export(host),
             ImportCommands.Import(host),
+            LanguageCommand.Create(host),
         };
 
         ParseResult parseResult = root.Parse(args);
@@ -31,7 +33,7 @@ internal static class CliApp
                 host.WriteError(error.Message);
             }
 
-            host.Error.MarkupLine("Hilfe: [bold]netbox-porter --help[/]");
+            host.Error.MarkupLine(L.T("Help: [bold]netbox-porter --help[/]"));
             return ExitCodes.InvalidUsage;
         }
 
@@ -41,12 +43,12 @@ internal static class CliApp
         }
         catch (OperationCanceledException)
         {
-            host.WriteError("Abgebrochen.");
+            host.WriteError(L.T("Cancelled."));
             return ExitCodes.UnexpectedError;
         }
         catch (Exception ex)
         {
-            host.WriteError($"Unerwarteter Fehler: {ex.Message}");
+            host.WriteError(L.F($"Unexpected error: {ex.Message}"));
             if (parseResult.GetValue(host.Verbose))
             {
                 host.Error.WriteException(ex);

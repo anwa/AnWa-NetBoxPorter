@@ -34,12 +34,12 @@ public sealed record ExportFilter(string? Scope, string Name, string Value)
         string name = equals > 0 ? value[..equals].Trim() : string.Empty;
         if (name.Length == 0)
         {
-            throw new FormatException($"Filter „{text}“: erwartet wird name=wert oder endpunkt:name=wert, z. B. site=hq.");
+            throw new FormatException(L.F($"Filter “{text}”: expected is name=value or endpoint:name=value, e.g. site=hq."));
         }
 
         if (Reserved.Contains(name))
         {
-            throw new FormatException($"Filter „{text}“: „{name}“ setzt NetBoxPorter selbst.");
+            throw new FormatException(L.F($"Filter “{text}”: NetBoxPorter sets “{name}” itself."));
         }
 
         return new ExportFilter(scope, name, value[(equals + 1)..].Trim());

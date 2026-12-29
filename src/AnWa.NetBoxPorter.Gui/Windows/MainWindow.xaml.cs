@@ -7,6 +7,7 @@ using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
 using AnWa.NetBoxPorter.Core.Schema;
 using AnWa.NetBoxPorter.Core.Security;
+using AnWa.NetBoxPorter.Gui.Help;
 
 using AnWaSoft.Design.Wpf.Controls;
 using AnWaSoft.Design.Wpf.Status;
@@ -28,7 +29,7 @@ public partial class MainWindow : ChromeWindow
     private readonly ILogger<MainWindow> _logger;
     private readonly ThemeService _theme;
     private CancellationTokenSource? _testCancellation;
-    private ManualWindow? _manual;
+    private string? _selectFirst;
 
     public MainWindow(ProfileStore store, ConnectionTester tester, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ThemeService theme,
         ILogger<MainWindow> logger)
@@ -42,8 +43,7 @@ public partial class MainWindow : ChromeWindow
         InitializeComponent();
         Subtitle = AppVersion.Current;
         ShowTheme();
-        InputBindings.Add(new KeyBinding(new ActionCommand(OpenManual), Key.F1, ModifierKeys.None));
-        Loaded += (_, _) => ReloadProfiles(selectName: null);
+        Loaded += (_, _) => ReloadProfiles(_selectFirst);
         Closing += (_, _) => _testCancellation?.Cancel();
     }
 
@@ -90,11 +90,11 @@ public partial class MainWindow : ChromeWindow
         [
             ("Name", profile.Name),
             ("URL", profile.BaseUrl.ToString()),
-            ("Token", profile.TokenScheme == TokenScheme.V2 ? "v2 (Bearer), verschlüsselt gespeichert" : "alt (Token), verschlüsselt gespeichert"),
-            ("TLS", profile.BaseUrl.Scheme == Uri.UriSchemeHttp ? "unverschlüsselt (http)"
-                : profile.SkipCertificateValidation ? "Zertifikat wird nicht geprüft"
-                : profile.CaCertificatePath is { } ca ? $"eigene CA: {ca}"
-                : "Zertifikat wird geprüft"),
+            ("Token", profile.TokenScheme == TokenScheme.V2 ? L.T("v2 (Bearer), stored encrypted") : L.T("legacy (Token), stored encrypted")),
+            ("TLS", profile.BaseUrl.Scheme == Uri.UriSchemeHttp ? L.T("not encrypted (http)")
+                : profile.SkipCertificateValidation ? L.T("Certificate is not verified")
+                : profile.CaCertificatePath is { } ca ? L.F($"own CA: {ca}")
+                : L.T("Certificate is verified")),
             ("Timeout", $"{profile.Timeout.TotalSeconds:0} s"),
         ]);
     }
@@ -139,8 +139,8 @@ public partial class MainWindow : ChromeWindow
             return;
         }
 
-        if (!MessageDialog.Confirm(this, $"Das Profil „{profile.Name}“ mit seinem gespeicherten Token entfernen?", "Profil entfernen",
-                "Entfernen", "Abbrechen", StatusKind.Warning))
+        if (!MessageDialog.Confirm(this, L.F($"Remove the profile “{profile.Name}” with its stored token?"), L.T("Remove profile"),
+                L.T("Remove"), L.T("Cancel"), StatusKind.Warning))
         {
             return;
         }
@@ -151,7 +151,7 @@ public partial class MainWindow : ChromeWindow
         }
         catch (ProfileException ex)
         {
-            MessageDialog.Show(this, ex.Message, "Profil entfernen", StatusKind.Error);
+            MessageDialog.Show(this, ex.Message, L.T("Remove profile"), StatusKind.Error);
         }
 
         ReloadProfiles(selectName: null);
@@ -178,12 +178,12 @@ public partial class MainWindow : ChromeWindow
         }
         catch (OperationCanceledException)
         {
-            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, "Abgebrochen", "Der Verbindungstest wurde abgebrochen.");
+            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, L.T("Cancelled"), L.T("The connection test was cancelled."));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Connection test failed unexpectedly");
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -228,16 +228,16 @@ public partial class MainWindow : ChromeWindow
         {
             ShowBanner(result.Warnings.Count == 0 ? StatusKind.Ok : StatusKind.Warning,
                 result.Warnings.Count == 0 ? PackIconKind.CheckCircle : PackIconKind.AlertCircle,
-                "Verbindung in Ordnung", "NetBox ist erreichbar, der Token wird akzeptiert und die Version wird unterstützt.");
+                L.T("Connection works"), L.T("NetBox can be reached, the token is accepted and the version is supported."));
         }
         else
         {
             string title = result.Outcome switch
             {
-                ConnectionTestOutcome.ConnectionFailed => "Keine Verbindung",
-                ConnectionTestOutcome.AuthenticationFailed => "Anmeldung fehlgeschlagen",
-                ConnectionTestOutcome.Unsupported => "NetBox-Version nicht unterstützt",
-                _ => "Test fehlgeschlagen",
+                ConnectionTestOutcome.ConnectionFailed => L.T("No connection"),
+                ConnectionTestOutcome.AuthenticationFailed => L.T("Sign-in failed"),
+                ConnectionTestOutcome.Unsupported => L.T("NetBox version not supported"),
+                _ => L.T("Test failed"),
             };
             ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, title, result.Error ?? string.Empty);
         }
@@ -247,15 +247,15 @@ public partial class MainWindow : ChromeWindow
         {
             rows.Add(("Version", status.FullVersion ?? status.NetBoxVersion));
             rows.Add(("Python / Django", $"{status.PythonVersion ?? "?"} / {status.DjangoVersion ?? "?"}"));
-            rows.Add(("Plugins", status.Plugins.Count == 0 ? "keine"
+            rows.Add(("Plugins", status.Plugins.Count == 0 ? L.T("none")
                 : string.Join(", ", status.Plugins.Select(p => p.Value is null ? p.Key : $"{p.Key} {p.Value}"))));
         }
 
         if (result.User is { } user)
         {
-            rows.Add(("Benutzer", user.Username));
-            rows.Add(("Gruppen", user.Groups.Count == 0 ? "keine" : string.Join(", ", user.Groups)));
-            rows.Add(("Berechtigungen", user.Permissions.Count == 0 ? "keine direkt zugewiesen" : string.Join(", ", user.Permissions)));
+            rows.Add((L.T("User"), user.Username));
+            rows.Add((L.T("Groups"), user.Groups.Count == 0 ? L.T("none") : string.Join(", ", user.Groups)));
+            rows.Add((L.T("Permissions"), user.Permissions.Count == 0 ? L.T("none assigned directly") : string.Join(", ", user.Permissions)));
         }
 
         ServerLabel.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -320,8 +320,41 @@ public partial class MainWindow : ChromeWindow
         }
         catch (ProfileException ex)
         {
-            MessageDialog.Show(this, ex.Message, "Design nicht gespeichert", StatusKind.Warning);
+            MessageDialog.Show(this, ex.Message, L.T("Theme not saved"), StatusKind.Warning);
         }
+    }
+
+    /// <summary>Switches between German and English and saves the choice for both programs.</summary>
+    private void OnLanguageClick(object sender, RoutedEventArgs e)
+    {
+        // A new language needs new windows; an open export or import would lose its state or be cancelled.
+        if (OwnedWindows.OfType<ExportWindow>().Any() || OwnedWindows.OfType<ImportWindow>().Any())
+        {
+            MessageDialog.Show(this, L.T("Close the export and import windows first; then the language can be switched."), L.T("Language"), StatusKind.Neutral);
+            return;
+        }
+
+        string next = L.Language == L.German ? L.English : L.German;
+        try
+        {
+            _store.SaveLanguage(next);
+        }
+        catch (ProfileException ex)
+        {
+            MessageDialog.Show(this, ex.Message, L.T("Language not saved"), StatusKind.Warning);
+        }
+
+        ((App)Application.Current).ChangeLanguage(next, this);
+    }
+
+    /// <summary>Takes over place, size and selected profile of the window in the other language.</summary>
+    internal void TakePlaceOf(MainWindow other)
+    {
+        Rect bounds = other.WindowState == WindowState.Normal ? new Rect(other.Left, other.Top, other.Width, other.Height) : other.RestoreBounds;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        WindowState = other.WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        _selectFirst = other.Selected?.Name;
     }
 
     private void ShowTheme()
@@ -329,27 +362,13 @@ public partial class MainWindow : ChromeWindow
         ThemeIcon.Kind = ThemeService.IconFor(_theme.Preference);
         ThemeButton.ToolTip = _theme.Preference switch
         {
-            ThemePreference.Light => "Design: hell (klicken für dunkel)",
-            ThemePreference.Dark => "Design: dunkel (klicken für Windows-Einstellung)",
-            _ => "Design: wie Windows (klicken für hell)",
+            ThemePreference.Light => L.T("Theme: light (click for dark)"),
+            ThemePreference.Dark => L.T("Theme: dark (click for the Windows setting)"),
+            _ => L.T("Theme: like Windows (click for light)"),
         };
     }
 
-    private void OnManualClick(object sender, RoutedEventArgs e) => OpenManual();
-
-    /// <summary>Opens the manual, or brings the open one to the front.</summary>
-    private void OpenManual()
-    {
-        if (_manual is { IsLoaded: true })
-        {
-            _manual.Activate();
-            return;
-        }
-
-        _manual = new ManualWindow { Owner = this };
-        _manual.Closed += (_, _) => _manual = null;
-        _manual.Show();
-    }
+    private void OnManualClick(object sender, RoutedEventArgs e) => HelpContext.Open(this);
 
     private void OnAboutClick(object sender, RoutedEventArgs e) =>
         new AboutWindow(_store.SettingsFile, _schemaCache.Directory) { Owner = this }.ShowDialog();

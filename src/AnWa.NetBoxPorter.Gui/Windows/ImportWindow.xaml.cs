@@ -22,7 +22,7 @@ namespace AnWa.NetBoxPorter.Gui.Windows;
 
 /// <summary>
 /// Import into one profile (the target): load an export file or folder, choose its object types, choose the mode, make
-/// the plan, choose its objects and "Übernehmen" to apply it. Reading, schema loading, planning and applying run on the
+/// the plan, choose its objects and L.T("Apply") to apply it. Reading, schema loading, planning and applying run on the
 /// thread pool; results are shown on the UI thread.
 /// </summary>
 public partial class ImportWindow : ChromeWindow
@@ -55,7 +55,7 @@ public partial class ImportWindow : ChromeWindow
         InitializeComponent();
         _layout = store.LoadTreeLayout();
         (_layout == TreeLayout.Api ? ApiLayoutRadio : MenuLayoutRadio).IsChecked = true;
-        Title = $"Import nach „{profile.Name}“";
+        Title = L.F($"Import into “{profile.Name}”");
         Subtitle = profile.BaseUrl.ToString();
         Closing += (_, _) => _work?.Cancel();
     }
@@ -73,14 +73,14 @@ public partial class ImportWindow : ChromeWindow
 
         if (_set is not { } loadedSet)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Keine Exportdatei geladen", "Zuerst oben eine Exportdatei oder einen Ordner laden.");
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("No export file loaded"), L.T("Load an export file or a folder above first."));
             return;
         }
 
         List<string> types = CheckedTypes();
         if (types.Count == 0)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Keine Endpunkte gewählt", "Links mindestens einen Objekttyp anhaken.");
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("No endpoints selected"), L.T("Tick at least one object type on the left."));
             return;
         }
 
@@ -90,14 +90,14 @@ public partial class ImportWindow : ChromeWindow
         _work = cancellation;
         ClearPlan();
         SetBusy(true);
-        ProgressText.Text = "Schema wird geladen …";
+        ProgressText.Text = L.T("Loading the schema …");
 
         // Progress<T> is created on the UI thread and posts its reports back to it.
         var progress = new Progress<ImportProgress>(p => ProgressText.Text = p.Phase switch
         {
-            ImportPhase.Lookup => $"{p.Done}/{p.Total} im Ziel gesucht: {p.Type}",
-            ImportPhase.Keys => $"Schlüssel für {p.Total:N0} Objekte im Ziel",
-            _ => $"Plan für {p.Total:N0} Objekte",
+            ImportPhase.Lookup => L.F($"{p.Done}/{p.Total} looked up in the target: {p.Type}"),
+            ImportPhase.Keys => L.F($"Keys for {p.Total:N0} objects in the target"),
+            _ => L.F($"Plan for {p.Total:N0} objects"),
         });
 
         try
@@ -116,16 +116,16 @@ public partial class ImportWindow : ChromeWindow
         }
         catch (OperationCanceledException)
         {
-            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, "Abgebrochen", "Der Plan wurde abgebrochen.");
+            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, L.T("Cancelled"), L.T("The plan was cancelled."));
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Plan nicht erstellt", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Plan not created"), ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Import planning failed unexpectedly");
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -137,22 +137,22 @@ public partial class ImportWindow : ChromeWindow
 
     private void ShowPlan(ImportSet set, ImportPlan plan)
     {
-        string counts = $"{plan.Count(PlanAction.Create):N0} neu, {plan.Count(PlanAction.Update):N0} geändert, "
-            + $"{plan.Count(PlanAction.Unchanged):N0} unverändert, {plan.Count(PlanAction.Skip):N0} übersprungen, {plan.Count(PlanAction.Error):N0} Fehler";
+        string counts = L.F($"{plan.Count(PlanAction.Create):N0} new, {plan.Count(PlanAction.Update):N0} updated, {plan.Count(PlanAction.Unchanged):N0} unchanged, {plan.Count(PlanAction.Skip):N0} skipped, {plan.Count(PlanAction.Error):N0} errors");
         string deferred = plan.DeferredCount == 0 ? string.Empty
-            : $" {plan.DeferredCount:N0} {(plan.DeferredCount == 1 ? "Objekt bekommt" : "Objekte bekommen")} Verweise in einem zweiten Schritt.";
+            : plan.DeferredCount == 1 ? L.T(" 1 object gets references in a second step.")
+            : L.F($" {plan.DeferredCount:N0} objects get references in a second step.");
         string sources = string.Join(", ", set.Files.Select(f => f.Header.SourceProfile).Distinct(StringComparer.Ordinal));
-        string next = plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update) == 0 ? " Es gibt nichts zu übernehmen."
-            : plan.HasErrors ? " Übernehmen ist erst möglich, wenn die Fehler behoben sind oder die fehlerfreien Objekte übernommen werden sollen."
-            : " Im Ziel wurde noch nichts geändert.";
-        string message = $"{set.ObjectCount:N0} Objekte aus {sources}: {counts}.{deferred}{next}";
+        string next = plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update) == 0 ? L.T(" There is nothing to import.")
+            : plan.HasErrors ? L.T(" You can only apply it when the errors are fixed or the objects without errors shall be imported.")
+            : L.T(" Nothing has been changed in the target yet.");
+        string message = L.F($"{set.ObjectCount:N0} objects from {sources}: {counts}.{deferred}{next}");
         if (plan.HasErrors)
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Plan mit Fehlern", message);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Plan with errors"), message);
         }
         else
         {
-            ShowBanner(plan.Warnings.Count == 0 ? StatusKind.Ok : StatusKind.Warning, PackIconKind.CheckCircle, "Plan erstellt", message);
+            ShowBanner(plan.Warnings.Count == 0 ? StatusKind.Ok : StatusKind.Warning, PackIconKind.CheckCircle, L.T("Plan created"), message);
         }
 
         WarningList.ItemsSource = plan.Warnings;
@@ -187,8 +187,8 @@ public partial class ImportWindow : ChromeWindow
         }
 
         string also = changed.Count <= 1 ? string.Empty
-            : selected ? $" {changed.Count - 1:N0} weitere Objekte, die „{entry.Label}“ braucht, wurden mit ausgewählt."
-            : $" {changed.Count - 1:N0} weitere Objekte, die „{entry.Label}“ brauchen, wurden mit abgewählt.";
+            : selected ? L.F($" {changed.Count - 1:N0} more objects that “{entry.Label}” needs were selected too.")
+            : L.F($" {changed.Count - 1:N0} more objects that need “{entry.Label}” were deselected too.");
         ShowSelection(also);
     }
 
@@ -228,9 +228,8 @@ public partial class ImportWindow : ChromeWindow
             return;
         }
 
-        SelectionText.Text = $"{_selection.Count:N0} von {_selection.SelectableCount:N0} Objekten ausgewählt: "
-            + $"{_selection.CountOf(PlanAction.Create):N0} anlegen, {_selection.CountOf(PlanAction.Update):N0} ändern. "
-            + "Neue Objekte werden immer mit den neuen Objekten übernommen, auf die sie verweisen." + extra;
+        SelectionText.Text = L.F($"{_selection.Count:N0} of {_selection.SelectableCount:N0} objects selected: {_selection.CountOf(PlanAction.Create):N0} to create, {_selection.CountOf(PlanAction.Update):N0} to update.")
+            + " " + L.T("New objects are always imported together with the new objects they refer to.") + extra;
         SelectionText.Visibility = Visibility.Visible;
         UpdateApplyButton();
     }
@@ -243,12 +242,12 @@ public partial class ImportWindow : ChromeWindow
         }
 
         bool skipErrors = SkipErrorsCheck.IsChecked == true;
-        string errors = plan.HasErrors ? $" {plan.Count(PlanAction.Error):N0} Objekte mit Fehlern werden ausgelassen." : string.Empty;
+        string errors = plan.HasErrors ? L.F($" {plan.Count(PlanAction.Error):N0} objects with errors are left out.") : string.Empty;
         int left = selection.SelectableCount - selection.Count;
-        string unselected = left == 0 ? string.Empty : $" {left:N0} nicht ausgewählte Objekte werden übersprungen.";
+        string unselected = left == 0 ? string.Empty : L.F($" {left:N0} objects that are not selected are skipped.");
         if (!MessageDialog.Confirm(this,
-                $"{selection.CountOf(PlanAction.Create):N0} Objekte anlegen und {selection.CountOf(PlanAction.Update):N0} ändern in „{_profile.Name}“?{unselected}{errors}",
-                "Import übernehmen", "Übernehmen", "Abbrechen", StatusKind.Warning))
+                L.F($"Create {selection.CountOf(PlanAction.Create):N0} objects and update {selection.CountOf(PlanAction.Update):N0} in “{_profile.Name}”?{unselected}{errors}"),
+                L.T("Apply import"), L.T("Apply"), L.T("Cancel"), StatusKind.Warning))
         {
             return;
         }
@@ -257,8 +256,8 @@ public partial class ImportWindow : ChromeWindow
         _work = cancellation;
         SetPlan(null, null);
         SetBusy(true);
-        ProgressText.Text = "Import läuft …";
-        var progress = new Progress<ApplyProgress>(p => ProgressText.Text = $"Schritt {p.Step}: {p.Done + 1:N0}/{p.Total:N0} {p.Type}");
+        ProgressText.Text = L.T("Import is running …");
+        var progress = new Progress<ApplyProgress>(p => ProgressText.Text = L.F($"Step {p.Step}: {p.Done + 1:N0}/{p.Total:N0} {p.Type}"));
 
         try
         {
@@ -273,12 +272,12 @@ public partial class ImportWindow : ChromeWindow
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import nicht ausgeführt", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Import not carried out"), ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Import failed unexpectedly");
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -290,27 +289,27 @@ public partial class ImportWindow : ChromeWindow
 
     private void ShowResult(ImportResult result)
     {
-        string counts = $"{result.Count(ApplyOutcome.Created):N0} angelegt, {result.Count(ApplyOutcome.Updated):N0} geändert, "
-            + $"{result.Count(ApplyOutcome.Failed):N0} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun):N0} nicht ausgeführt. {PlanText.Requests(result)}";
+        string counts = L.F($"{result.Count(ApplyOutcome.Created):N0} created, {result.Count(ApplyOutcome.Updated):N0} updated, {result.Count(ApplyOutcome.Failed):N0} failed, {result.Count(ApplyOutcome.NotRun):N0} not carried out.")
+            + " " + PlanText.Requests(result);
         if (result.AbortReason is { } reason)
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import vorzeitig beendet", $"{reason} {counts}");
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Import ended early"), $"{reason} {counts}");
         }
         else if (result.Cancelled)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.CancelOutline, "Import abgebrochen", counts);
+            ShowBanner(StatusKind.Warning, PackIconKind.CancelOutline, L.T("Import cancelled"), counts);
         }
         else if (result.HasFailures)
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Import mit Fehlern", counts);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Import with errors"), counts);
         }
         else
         {
-            ShowBanner(StatusKind.Ok, PackIconKind.CheckCircle, "Import übernommen", counts);
+            ShowBanner(StatusKind.Ok, PackIconKind.CheckCircle, L.T("Import applied"), counts);
         }
 
-        ResultCardTitle.Text = "Ergebnis";
-        ActionColumn.Header = "Ergebnis";
+        ResultCardTitle.Text = L.T("Result");
+        ActionColumn.Header = L.T("Result");
         _rows = result.Entries.Select(e => new PlanRow(
             e.Plan.Step == 0 ? string.Empty : e.Plan.Step.ToString(CultureInfo.CurrentCulture),
             PlanText.Outcome(e.Outcome),
@@ -343,8 +342,8 @@ public partial class ImportWindow : ChromeWindow
 
         var dialog = new SaveFileDialog
         {
-            Title = "Protokoll speichern",
-            Filter = "JSON-Dateien (*.json)|*.json",
+            Title = L.T("Save log"),
+            Filter = L.T("JSON files (*.json)|*.json"),
             FileName = ResultLog.SuggestedFileName(_profile.Name, result.StartedAt),
             InitialDirectory = InitialDirectory(),
         };
@@ -359,7 +358,7 @@ public partial class ImportWindow : ChromeWindow
         }
         catch (ExportFileException ex)
         {
-            MessageDialog.Show(this, ex.Message, "Protokoll nicht gespeichert", StatusKind.Error);
+            MessageDialog.Show(this, ex.Message, L.T("Log not saved"), StatusKind.Error);
         }
     }
 
@@ -440,7 +439,7 @@ public partial class ImportWindow : ChromeWindow
         string source = SourceBox.Text.Trim();
         if (source.Length == 0 || !Path.IsPathFullyQualified(source) || !(File.Exists(source) || Directory.Exists(source)))
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Quelle prüfen", "Eine vorhandene Exportdatei oder einen Ordner mit vollständigem Pfad angeben.");
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("Check the source"), L.T("Enter an existing export file or folder with its complete path."));
             return;
         }
 
@@ -448,7 +447,7 @@ public partial class ImportWindow : ChromeWindow
         _work = cancellation;
         ClearLoaded();
         SetBusy(true);
-        ProgressText.Text = "Dateien werden gelesen …";
+        ProgressText.Text = L.T("Reading the files …");
         try
         {
             ImportSet set = await Task.Run(() => ImportSource.Load([source]), cancellation.Token);
@@ -461,16 +460,16 @@ public partial class ImportWindow : ChromeWindow
         }
         catch (OperationCanceledException)
         {
-            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, "Abgebrochen", "Das Laden wurde abgebrochen.");
+            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, L.T("Cancelled"), L.T("Loading was cancelled."));
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Exportdatei nicht geladen", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Export file not loaded"), ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Loading the import files failed unexpectedly");
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -482,12 +481,12 @@ public partial class ImportWindow : ChromeWindow
 
     private static string Describe(ImportSet set)
     {
-        string files = set.Files.Count == 1 ? "1 Datei" : $"{set.Files.Count:N0} Dateien";
+        string files = set.Files.Count == 1 ? L.T("1 file") : L.F($"{set.Files.Count:N0} files");
         string sources = string.Join(", ", set.Files
-            .Select(f => $"„{f.Header.SourceProfile}“ (NetBox {f.Header.SourceNetBoxVersion})")
+            .Select(f => L.F($"“{f.Header.SourceProfile}” (NetBox {f.Header.SourceNetBoxVersion})"))
             .Distinct(StringComparer.Ordinal));
-        string time = set.Files.Count == 1 ? $" vom {set.Files[0].Header.ExportedAt.ToLocalTime():g}" : string.Empty;
-        return $"{files} mit {set.ObjectCount:N0} Objekten in {set.Objects.Count:N0} Objekttypen, exportiert aus {sources}{time}.";
+        string time = set.Files.Count == 1 ? L.F($" on {set.Files[0].Header.ExportedAt.ToLocalTime():g}") : string.Empty;
+        return L.F($"{files} with {set.ObjectCount:N0} objects in {set.Objects.Count:N0} object types, exported from {sources}{time}.");
     }
 
     /// <summary>A changed path no longer matches the loaded files: they and the plan are discarded.</summary>
@@ -505,8 +504,8 @@ public partial class ImportWindow : ChromeWindow
         _loadedSource = null;
         _types = [];
         TypeTree.ItemsSource = null;
-        TypeInfo.Text = "Noch keine Exportdatei geladen.";
-        SourceInfo.Text = "Die geladenen Objekttypen erscheinen links; im Ziel wird erst mit „Übernehmen“ etwas geändert, gelöscht wird nie etwas.";
+        TypeInfo.Text = L.T("No export file loaded yet.");
+        SourceInfo.Text = L.T("The loaded object types appear on the left; the target is only changed with “Apply”, and nothing is ever deleted.");
         ClearPlan();
         UpdateTypeButtons();
     }
@@ -521,7 +520,7 @@ public partial class ImportWindow : ChromeWindow
         _rowsByEntry = [];
         EntryGrid.ItemsSource = null;
         ResultCardTitle.Text = "Plan";
-        ActionColumn.Header = "Aktion";
+        ActionColumn.Header = L.T("Action");
     }
 
     /// <summary>The chosen object types changed: the plan no longer matches them.</summary>
@@ -540,8 +539,8 @@ public partial class ImportWindow : ChromeWindow
         List<string> chosen = CheckedTypes();
         int total = _set?.Objects.Count ?? 0;
         int objects = _set is null ? 0 : chosen.Sum(t => _set.Objects[t].Count);
-        TypeInfo.Text = _set is null ? "Noch keine Exportdatei geladen."
-            : $"{chosen.Count:N0} von {total:N0} Objekttypen gewählt, {objects:N0} Objekte. Nur gewählte Typen kommen in den Plan.";
+        TypeInfo.Text = _set is null ? L.T("No export file loaded yet.")
+            : L.F($"{chosen.Count:N0} of {total:N0} object types selected, {objects:N0} objects. Only selected types are planned.");
         UpdateTypeButtons();
     }
 
@@ -579,7 +578,7 @@ public partial class ImportWindow : ChromeWindow
             return;
         }
 
-        static string Objects(int count) => count == 1 ? "1 Objekt" : $"{count:N0} Objekte";
+        static string Objects(int count) => count == 1 ? L.T("1 object") : L.F($"{count:N0} objects");
         IEnumerable<TypeLeaf> leaves = set.Objects.Select(o => new TypeLeaf(
             o.Key, o.Key[(o.Key.IndexOf('.', StringComparison.Ordinal) + 1)..], Objects(o.Value.Count), Objects(o.Value.Count)));
         _types = TypeNode.Build(leaves, _layout, l => Objects(l.Sum(x => set.Objects[x.Type].Count)), checkedTypes, OnTypesChanged);
@@ -609,8 +608,8 @@ public partial class ImportWindow : ChromeWindow
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Exportdatei auswählen",
-            Filter = "Exportdateien (*.yaml;*.yml;*.json)|*.yaml;*.yml;*.json",
+            Title = L.T("Select export file"),
+            Filter = L.T("Export files (*.yaml;*.yml;*.json)|*.yaml;*.yml;*.json"),
         };
         if (InitialDirectory() is { } folder)
         {
@@ -626,7 +625,7 @@ public partial class ImportWindow : ChromeWindow
 
     private async void OnBrowseFolderClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Ordner mit Exportdateien auswählen" };
+        var dialog = new OpenFolderDialog { Title = L.T("Select a folder with export files") };
         if (InitialDirectory() is { } folder)
         {
             dialog.InitialDirectory = folder;

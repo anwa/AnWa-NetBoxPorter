@@ -11,6 +11,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AnWa.NetBoxPorter.Core.Localization" />
+    <EmbeddedResource Include="Localization/de.json" LogicalName="Localization/de.json" WithCulture="false" />
+    <!-- The manual, read by HelpBook. WithCulture keeps ".de" and ".en" out of satellite assemblies. -->
+    <EmbeddedResource Include="../../docs/manual/manual.*.md" LogicalName="manual/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../docs/manual/images/*.png" LogicalName="manual/images/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AnWa.NetBoxPorter.Tests" />
   </ItemGroup>
 </Project>

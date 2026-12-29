@@ -19,6 +19,7 @@
   <ItemGroup>
     <!-- WPF projects do not import System.IO implicitly. -->
     <Using Include="System.IO" />
+    <Using Include="AnWa.NetBoxPorter.Core.Localization" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,7 +29,5 @@
   <ItemGroup>
     <Resource Include="Resources/AppIcon.ico" />
     <None Remove="Resources/AppIcon.png;Resources/AppIcon.svg" />
-    <!-- The manual pages, read by ManualWindow; their names are the link targets between pages. -->
-    <EmbeddedResource Include="Manual/*.md" LogicalName="Manual/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

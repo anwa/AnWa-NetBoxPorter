@@ -56,7 +56,7 @@ public static class ExportFileWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ExportFileException($"Die Exportdatei kann nicht geschrieben werden: {ex.Message}", ex);
+            throw new ExportFileException(L.F($"The export file cannot be written: {ex.Message}"), ex);
         }
     }
 
@@ -80,7 +80,7 @@ public static class ExportFileWriter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ExportFileException($"„{file}“ kann nicht gelesen werden: {ex.Message}", ex);
+            throw new ExportFileException(L.F($"“{file}” cannot be read: {ex.Message}"), ex);
         }
 
         return Parse(text, file);
@@ -96,18 +96,18 @@ public static class ExportFileWriter
         }
         catch (Exception ex) when (ex is JsonException or YamlDotNet.Core.YamlException)
         {
-            throw new ExportFileException($"„{source}“ ist kein gültiges JSON oder YAML: {ex.Message}", ex);
+            throw new ExportFileException(L.F($"“{source}” is not valid JSON or YAML: {ex.Message}"), ex);
         }
 
         if (root is not JsonObject map || map["format"]?.GetValue<string>() != ExportHeader.FormatName)
         {
-            throw new ExportFileException($"„{source}“ ist keine Exportdatei von NetBoxPorter.");
+            throw new ExportFileException(L.F($"“{source}” is not an export file of NetBoxPorter."));
         }
 
         int version = map["formatVersion"] is JsonValue v && v.TryGetValue(out int n) ? n : 0;
         if (version != ExportHeader.CurrentFormatVersion)
         {
-            throw new ExportFileException($"„{source}“ hat die Formatversion {version}; unterstützt wird {ExportHeader.CurrentFormatVersion}.");
+            throw new ExportFileException(L.F($"“{source}” has format version {version}; supported is {ExportHeader.CurrentFormatVersion}."));
         }
 
         var header = new ExportHeader(
@@ -125,11 +125,11 @@ public static class ExportFileWriter
             {
                 if (list is not JsonArray array)
                 {
-                    throw new ExportFileException($"„{source}“: „objects.{type}“ ist keine Liste.");
+                    throw new ExportFileException(L.F($"“{source}”: “objects.{type}” is not a list."));
                 }
 
                 document.ObjectsOf(type).AddRange(array.Select(o => o as JsonObject
-                    ?? throw new ExportFileException($"„{source}“: „objects.{type}“ enthält einen Eintrag, der kein Objekt ist.")).Select(o => (JsonObject)o.DeepClone()));
+                    ?? throw new ExportFileException(L.F($"“{source}”: “objects.{type}” contains an entry that is not an object."))).Select(o => (JsonObject)o.DeepClone()));
             }
         }
 

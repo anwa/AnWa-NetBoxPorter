@@ -34,7 +34,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         "dcim.frontport", "dcim.rearport", "dcim.devicebay", "dcim.modulebay", "dcim.inventoryitem",
     };
 
-    private const string SecondStepPrefix = "Zweiter Schritt: ";
+    private static string SecondStepPrefix => L.T("Second step: ");
 
     private static readonly HashSet<string> ComponentParents = new(StringComparer.Ordinal) { "dcim.device", "dcim.module" };
 
@@ -91,7 +91,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
                     {
                         applied.Outcome = ApplyOutcome.Skipped;
                         applied.NotSelected = true;
-                        applied.Messages.Add("Nicht ausgewählt.");
+                        applied.Messages.Add(L.T("Not selected."));
                         applied.Done = true;
                     }
 
@@ -138,7 +138,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             result.AbortReason = ex.Message;
             foreach (ApplyEntry applied in current.Where(a => !a.Done))
             {
-                applied.Messages.Add("Die Verbindung ist bei diesem Objekt abgebrochen; ob NetBox es geschrieben hat, ist unbekannt.");
+                applied.Messages.Add(L.T("The connection was lost at this object; whether NetBox has written it is unknown."));
             }
         }
         catch (NetBoxApiException ex) when (ex.StatusCode == 401)
@@ -151,13 +151,13 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             foreach (ApplyEntry applied in result.Entries.Where(e => !e.Done))
             {
                 applied.Outcome = applied.Outcome == ApplyOutcome.Failed ? ApplyOutcome.Failed : ApplyOutcome.NotRun;
-                applied.Messages.Add(result.Cancelled ? "Nicht ausgeführt: der Import wurde abgebrochen." : "Nicht ausgeführt: der Import wurde vorzeitig beendet.");
+                applied.Messages.Add(result.Cancelled ? L.T("Not carried out: the import was cancelled.") : L.T("Not carried out: the import ended early."));
             }
 
             foreach (ApplyEntry applied in result.Entries.Where(e => e.Done && e.Plan.Deferred.Count > 0 && !e.SecondStepDone
                 && e.Outcome is ApplyOutcome.Created or ApplyOutcome.Updated))
             {
-                applied.Messages.Add($"Zweiter Schritt nicht ausgeführt: {string.Join(", ", applied.Plan.Deferred)} fehlt noch.");
+                applied.Messages.Add(L.F($"Second step not carried out: {string.Join(", ", applied.Plan.Deferred)} is still missing."));
             }
         }
 
@@ -283,7 +283,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             write.Applied.Done = true;
             if (write.Applied.Adopted)
             {
-                write.Applied.Messages.Add("Von NetBox aus der Vorlage angelegt; die Felder wurden übernommen.");
+                write.Applied.Messages.Add(L.T("Created by NetBox from the template; the fields were applied."));
             }
 
             if (write.Id is null && ComponentParents.Contains(write.Entry.Type))
@@ -351,7 +351,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
                     {
                         if (response.ValueKind != JsonValueKind.Array || response.GetArrayLength() != writes.Count)
                         {
-                            throw new NetBoxApiException(201, $"Die Antwort von /{type.Path} passt nicht zu den angelegten Objekten.");
+                            throw new NetBoxApiException(201, L.F($"The answer of /{type.Path} does not match the created objects."));
                         }
 
                         for (int i = 0; i < writes.Count; i++)
@@ -400,7 +400,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
         private static long IdOf(JsonElement created, ObjectTypeInfo type) =>
             created.ValueKind == JsonValueKind.Object && created.TryGetProperty("id", out JsonElement id) && id.TryGetInt64(out long value)
                 ? value
-                : throw new NetBoxApiException(201, $"Die Antwort von /{type.Path} enthält keine ID.");
+                : throw new NetBoxApiException(201, L.F($"The answer of /{type.Path} contains no ID."));
 
         /// <summary>The component belongs to a device or module that this run created, so NetBox may have created it already.</summary>
         private bool CreatedWithParent(PlanEntry entry) =>
@@ -470,7 +470,7 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             JsonObject? key = ExportKey.OfReference(reference);
             if (key is null)
             {
-                throw new UnresolvedReferenceException($"Verweis auf {typeName} ohne Schlüssel.");
+                throw new UnresolvedReferenceException(L.F($"Reference to {typeName} without a key."));
             }
 
             return Single(typeName, key, ExportKey.Text(key));
@@ -487,8 +487,8 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             return found.Count == 1
                 ? found[0].Id
                 : throw new UnresolvedReferenceException(found.Count == 0
-                    ? $"{typeName} „{text}“ fehlt im Ziel."
-                    : $"{typeName} „{text}“ ist im Ziel nicht eindeutig.");
+                    ? L.F($"{typeName} “{text}” is missing in the target.")
+                    : L.F($"{typeName} “{text}” is ambiguous in the target."));
         }
 
         private long TargetOf(PlanEntry entry)
@@ -500,8 +500,8 @@ public sealed class ImportApplier(NetBoxClient client, SchemaCatalog catalog)
             }
 
             throw new UnresolvedReferenceException(applied.NotSelected
-                ? $"Hängt von {entry.Type} „{entry.Label}“ ab, das nicht ausgewählt ist."
-                : $"Hängt von {entry.Type} „{entry.Label}“ ab, das nicht importiert werden konnte.");
+                ? L.F($"Depends on {entry.Type} “{entry.Label}”, which is not selected.")
+                : L.F($"Depends on {entry.Type} “{entry.Label}”, which could not be imported."));
         }
 
         private ObjectTypeInfo Type(PlanEntry entry) => _catalog.Find(entry.Type)!;

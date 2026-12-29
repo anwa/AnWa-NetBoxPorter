@@ -21,27 +21,27 @@ internal static class ImportCommands
     public static Command Import(CliHost host)
     {
         var profile = SchemaCommands.ProfileOption();
-        profile.Description = "Name des Zielprofils";
+        profile.Description = L.T("Name of the target profile");
         var refresh = ExportCommands.RefreshOption();
         var input = new Option<string[]>("--in", "-i")
         {
-            Description = "Exportdatei oder Ordner mit Exportdateien; mehrfach möglich",
+            Description = L.T("Export file or folder with export files; can be repeated"),
             Required = true,
             AllowMultipleArgumentsPerToken = true,
         };
         var mode = new Option<string>("--mode", "-m")
         {
-            Description = "create-only: nur neue Objekte; upsert: neue anlegen und vorhandene ändern; update-only: nur vorhandene ändern",
+            Description = L.T("create-only: only new objects; upsert: create new and update existing ones; update-only: only update existing ones"),
             DefaultValueFactory = _ => "upsert",
         };
         mode.AcceptOnlyFromAmong("create-only", "upsert", "update-only");
-        var details = new Option<bool>("--details") { Description = "Jedes Objekt mit seinen Änderungen zeigen, nicht nur die Zusammenfassung" };
-        var apply = new Option<bool>("--apply") { Description = "Den Plan im Ziel ausführen; ohne diese Option wird nichts geschrieben" };
-        var yes = new Option<bool>("--yes", "-y") { Description = "Mit --apply ohne Rückfrage ausführen" };
-        var skipErrors = new Option<bool>("--skip-errors") { Description = "Mit --apply die fehlerfreien Objekte übernehmen, auch wenn der Plan Fehler hat" };
+        var details = new Option<bool>("--details") { Description = L.T("Show every object with its changes, not only the summary") };
+        var apply = new Option<bool>("--apply") { Description = L.T("Carry out the plan in the target; without this option nothing is written") };
+        var yes = new Option<bool>("--yes", "-y") { Description = L.T("With --apply, do not ask before writing") };
+        var skipErrors = new Option<bool>("--skip-errors") { Description = L.T("With --apply, import the objects without errors even if the plan has errors") };
         var batchSize = new Option<int>("--batch-size")
         {
-            Description = $"Mit --apply Objekte je Anfrage, 1 bis {ImportApplier.MaxBatchSize}; 1 schreibt jedes Objekt einzeln",
+            Description = L.F($"With --apply, objects per request, 1 to {ImportApplier.MaxBatchSize}; 1 writes every object on its own"),
             DefaultValueFactory = _ => ImportApplier.DefaultBatchSize,
         };
         batchSize.Validators.Add(result =>
@@ -49,11 +49,11 @@ internal static class ImportCommands
             int value = result.GetValueOrDefault<int>();
             if (value is < 1 or > ImportApplier.MaxBatchSize)
             {
-                result.AddError($"--batch-size muss zwischen 1 und {ImportApplier.MaxBatchSize} liegen.");
+                result.AddError(L.F($"--batch-size must be between 1 and {ImportApplier.MaxBatchSize}."));
             }
         });
-        var log = new Option<string?>("--log") { Description = "Mit --apply das Ergebnis jedes Objekts als JSON in diese Datei schreiben" };
-        var command = new Command("import", "Import in eine NetBox-Instanz planen und mit --apply ausführen")
+        var log = new Option<string?>("--log") { Description = L.T("With --apply, write the result of every object as JSON to this file") };
+        var command = new Command("import", L.T("Plan an import into a NetBox instance and carry it out with --apply"))
         {
             profile, input, mode, details, apply, yes, skipErrors, batchSize, log, refresh,
         };
@@ -70,14 +70,14 @@ internal static class ImportCommands
             bool applying = parse.GetValue(apply);
             if (applying && !parse.GetValue(yes) && (!host.IsInteractive || json))
             {
-                host.WriteError("--apply ohne Rückfrage nur mit --yes.");
+                host.WriteError(L.T("--apply without a question only with --yes."));
                 return ExitCodes.InvalidUsage;
             }
 
             string? logFile = parse.GetValue(log);
             if (logFile is not null && (!applying || logFile.Trim().Length == 0 || Directory.Exists(logFile)))
             {
-                host.WriteError(applying ? "--log braucht einen Dateinamen." : "--log gibt es nur zusammen mit --apply.");
+                host.WriteError(applying ? L.T("--log needs a file name.") : L.T("--log is only available together with --apply."));
                 return ExitCodes.InvalidUsage;
             }
 
@@ -91,9 +91,9 @@ internal static class ImportCommands
                 {
                     string line = p.Phase switch
                     {
-                        ImportPhase.Lookup => $"{p.Done}/{p.Total} im Ziel gesucht: {p.Type}",
-                        ImportPhase.Keys => $"Schlüssel für {p.Total} Objekte im Ziel",
-                        _ => $"Plan für {p.Total} Objekte",
+                        ImportPhase.Lookup => L.F($"{p.Done}/{p.Total} looked up in the target: {p.Type}"),
+                        ImportPhase.Keys => L.F($"Keys for {p.Total} objects in the target"),
+                        _ => L.F($"Plan for {p.Total} objects"),
                     };
                     host.Error.MarkupLineInterpolated($"[grey]{line}[/]");
                 }
@@ -185,16 +185,17 @@ internal static class ImportCommands
 
             string sources = string.Join(", ", set.Files.Select(f => f.Header.SourceProfile).Distinct(StringComparer.Ordinal));
             host.Out.MarkupLineInterpolated(
-                $"Import-Plan für [bold]{connection.Name}[/] (NetBox {plan.TargetNetBoxVersion}), Modus [bold]{ImportPlanner.ModeName(importMode)}[/]");
-            host.Out.MarkupLineInterpolated(
-                $"[grey]{set.ObjectCount} Objekte aus {set.Files.Count} {(set.Files.Count == 1 ? "Datei" : "Dateien")}, exportiert aus {sources}[/]");
+                L.I($"Import plan for [bold]{connection.Name}[/] (NetBox {plan.TargetNetBoxVersion}), mode [bold]{ImportPlanner.ModeName(importMode)}[/]"));
+            host.Out.MarkupLineInterpolated(set.Files.Count == 1
+                ? L.I($"[grey]{set.ObjectCount} objects from 1 file, exported from {sources}[/]")
+                : L.I($"[grey]{set.ObjectCount} objects from {set.Files.Count} files, exported from {sources}[/]"));
             foreach (string warning in plan.Warnings)
             {
                 host.WriteWarning(warning);
             }
 
-            var table = new Table().Border(TableBorder.Rounded).AddColumn("Typ");
-            foreach (string column in new[] { "Neu", "Ändern", "Unverändert", "Übersprungen", "Fehler" })
+            var table = new Table().Border(TableBorder.Rounded).AddColumn(L.T("Type"));
+            foreach (string column in new[] { L.T("New"), L.T("Update"), L.T("Unchanged"), L.T("Skipped"), L.T("Error") })
             {
                 table.AddColumn(new TableColumn(column).RightAligned());
             }
@@ -227,7 +228,7 @@ internal static class ImportCommands
                 List<PlanEntry> errors = plan.Entries.Where(e => e.Action == PlanAction.Error).ToList();
                 if (errors.Count > 0)
                 {
-                    host.Out.MarkupLine("[red]Fehler:[/]");
+                    host.Out.MarkupLine(L.T("[red]Errors:[/]"));
                     foreach (PlanEntry entry in errors.Take(ErrorLimit))
                     {
                         WriteEntry(host, entry);
@@ -235,42 +236,44 @@ internal static class ImportCommands
 
                     if (errors.Count > ErrorLimit)
                     {
-                        host.Out.MarkupLineInterpolated($"[grey]… und {errors.Count - ErrorLimit} weitere; --details zeigt alle.[/]");
+                        host.Out.MarkupLineInterpolated(L.I($"[grey]… and {errors.Count - ErrorLimit} more; --details shows all.[/]"));
                     }
                 }
             }
 
             host.Out.MarkupLineInterpolated(
-                $"{plan.Count(PlanAction.Create)} neu, {plan.Count(PlanAction.Update)} geändert, {plan.Count(PlanAction.Unchanged)} unverändert, {plan.Count(PlanAction.Skip)} übersprungen, {plan.Count(PlanAction.Error)} Fehler.");
+                L.I($"{plan.Count(PlanAction.Create)} new, {plan.Count(PlanAction.Update)} updated, {plan.Count(PlanAction.Unchanged)} unchanged, {plan.Count(PlanAction.Skip)} skipped, {plan.Count(PlanAction.Error)} errors."));
             if (plan.DeferredCount > 0)
             {
-                host.Out.MarkupLineInterpolated($"{plan.DeferredCount} {(plan.DeferredCount == 1 ? "Objekt bekommt" : "Objekte bekommen")} Verweise in einem zweiten Schritt, um Zyklen aufzulösen.");
+                host.Out.MarkupLineInterpolated(plan.DeferredCount == 1
+                    ? L.I($"1 object gets references in a second step to break cycles.")
+                    : L.I($"{plan.DeferredCount} objects get references in a second step to break cycles."));
             }
 
             if (!applying)
             {
-                host.Out.MarkupLine("[grey]Nur ein Plan: im Ziel wurde nichts geändert. Mit --apply wird er ausgeführt.[/]");
+                host.Out.MarkupLine(L.T("[grey]Only a plan: nothing was changed in the target. --apply carries it out.[/]"));
                 return exitCode;
             }
 
             if (!willApply)
             {
-                host.WriteError("Der Plan hat Fehler; nichts geändert. Mit --skip-errors werden die fehlerfreien Objekte übernommen.");
+                host.WriteError(L.T("The plan has errors; nothing changed. --skip-errors imports the objects without errors."));
                 return exitCode;
             }
 
             int writes = plan.Count(PlanAction.Create) + plan.Count(PlanAction.Update);
             if (writes == 0)
             {
-                host.Out.MarkupLine("Nichts zu tun: im Ziel ist alles auf dem Stand des Imports.");
+                host.Out.MarkupLine(L.T("Nothing to do: the target already matches the import."));
                 return ExitCodes.Ok;
             }
 
             if (!parse.GetValue(yes) && !host.Out.Confirm(
-                $"{plan.Count(PlanAction.Create)} Objekte anlegen und {plan.Count(PlanAction.Update)} ändern in [bold]{Markup.Escape(connection.Name)}[/]?",
+                L.F($"Create {plan.Count(PlanAction.Create)} objects and update {plan.Count(PlanAction.Update)} in [bold]{Markup.Escape(connection.Name)}[/]?"),
                 defaultValue: false))
             {
-                host.Out.MarkupLine("Nichts geändert.");
+                host.Out.MarkupLine(L.T("Nothing changed."));
                 return ExitCodes.Ok;
             }
 
@@ -283,7 +286,7 @@ internal static class ImportCommands
                     return ExitCodes.InvalidUsage;
                 }
 
-                host.Out.MarkupLineInterpolated($"[grey]Protokoll: {Path.GetFullPath(logFile)}[/]");
+                host.Out.MarkupLineInterpolated(L.I($"[grey]Log: {Path.GetFullPath(logFile)}[/]"));
             }
 
             return applied.HasFailures ? ExitCodes.ApplyFailed : ExitCodes.Ok;
@@ -314,7 +317,7 @@ internal static class ImportCommands
         {
             if (verbose)
             {
-                host.Error.MarkupLineInterpolated($"[grey]Schritt {p.Step}: {p.Done + 1}/{p.Total} {p.Type}[/]");
+                host.Error.MarkupLineInterpolated(L.I($"[grey]Step {p.Step}: {p.Done + 1}/{p.Total} {p.Type}[/]"));
             }
         });
         return await new ImportApplier(client, catalog).ApplyAsync(plan, skipErrors, progress, cancellationToken, batchSize).ConfigureAwait(false);
@@ -322,9 +325,9 @@ internal static class ImportCommands
 
     private static void WriteResult(CliHost host, ImportResult result, bool details)
     {
-        host.Out.MarkupLine("[bold]Ergebnis[/]");
-        var table = new Table().Border(TableBorder.Rounded).AddColumn("Typ");
-        foreach (string column in new[] { "Angelegt", "Geändert", "Fehlgeschlagen", "Nicht ausgeführt" })
+        host.Out.MarkupLine(L.T("[bold]Result[/]"));
+        var table = new Table().Border(TableBorder.Rounded).AddColumn(L.T("Type"));
+        foreach (string column in new[] { L.T("Created"), L.T("Updated"), L.T("Failed"), L.T("Not carried out") })
         {
             table.AddColumn(new TableColumn(column).RightAligned());
         }
@@ -357,7 +360,7 @@ internal static class ImportCommands
                 _ => "grey",
             };
             string target = entry.TargetId is { } id ? $" → ID {id}" : string.Empty;
-            host.Out.MarkupLine($"[{color}]{Markup.Escape(PlanText.Outcome(entry.Outcome).PadRight(16))}[/] {Markup.Escape(entry.Plan.Type)} „{Markup.Escape(entry.Plan.Label)}“[grey]{target}[/]");
+            host.Out.MarkupLine($"[{color}]{Markup.Escape(PlanText.Outcome(entry.Outcome).PadRight(16))}[/] {Markup.Escape(entry.Plan.Type)} {Markup.Escape(L.Quote(entry.Plan.Label))}[grey]{target}[/]");
             foreach (string message in entry.Messages)
             {
                 host.Out.MarkupLine($"       {Markup.Escape(message)}");
@@ -366,21 +369,21 @@ internal static class ImportCommands
 
         if (shown.Count > ErrorLimit && !details)
         {
-            host.Out.MarkupLineInterpolated($"[grey]… und {shown.Count - ErrorLimit} weitere; --details zeigt alle.[/]");
+            host.Out.MarkupLineInterpolated(L.I($"[grey]… and {shown.Count - ErrorLimit} more; --details shows all.[/]"));
         }
 
         if (result.Cancelled)
         {
-            host.WriteWarning("Der Import wurde abgebrochen.");
+            host.WriteWarning(L.T("The import was cancelled."));
         }
 
         if (result.AbortReason is { } reason)
         {
-            host.WriteError($"Der Import wurde vorzeitig beendet: {reason}");
+            host.WriteError(L.F($"The import ended early: {reason}"));
         }
 
         host.Out.MarkupLineInterpolated(
-            $"{result.Count(ApplyOutcome.Created)} angelegt, {result.Count(ApplyOutcome.Updated)} geändert, {result.Count(ApplyOutcome.Failed)} fehlgeschlagen, {result.Count(ApplyOutcome.NotRun)} nicht ausgeführt.");
+            L.I($"{result.Count(ApplyOutcome.Created)} created, {result.Count(ApplyOutcome.Updated)} updated, {result.Count(ApplyOutcome.Failed)} failed, {result.Count(ApplyOutcome.NotRun)} not carried out."));
         host.Out.MarkupLineInterpolated($"[grey]{PlanText.Requests(result)}[/]");
     }
 
@@ -399,7 +402,7 @@ internal static class ImportCommands
             _ => "grey",
         };
         string action = PlanText.Action(entry.Action).PadRight(12);
-        string line = $"{step} [{color}]{Markup.Escape(action)}[/] {Markup.Escape(entry.Type)} „{Markup.Escape(entry.Label)}“ [grey]($id {entry.SourceId})[/]";
+        string line = $"{step} [{color}]{Markup.Escape(action)}[/] {Markup.Escape(entry.Type)} {Markup.Escape(L.Quote(entry.Label))} [grey]($id {entry.SourceId})[/]";
         host.Out.MarkupLine(line);
         foreach (string message in entry.Messages)
         {
@@ -413,7 +416,7 @@ internal static class ImportCommands
 
         if (entry.Deferred.Count > 0)
         {
-            host.Out.MarkupLine($"       [grey]in Schritt 2: {Markup.Escape(string.Join(", ", entry.Deferred))}[/]");
+            host.Out.MarkupLine($"       [grey]{Markup.Escape(L.F($"in step 2: {string.Join(", ", entry.Deferred)}"))}[/]");
         }
     }
 }

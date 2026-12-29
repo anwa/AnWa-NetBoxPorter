@@ -11,7 +11,7 @@ namespace AnWa.NetBoxPorter.Cli.Commands;
 /// <summary><c>profile list|add|edit|remove|test</c>: manage and test NetBox connection profiles.</summary>
 internal static class ProfileCommands
 {
-    public static Command Create(CliHost host) => new("profile", "NetBox-Verbindungsprofile verwalten und testen")
+    public static Command Create(CliHost host) => new("profile", L.T("Manage and test NetBox connection profiles"))
     {
         List(host),
         Add(host),
@@ -22,7 +22,7 @@ internal static class ProfileCommands
 
     private static Command List(CliHost host)
     {
-        var command = new Command("list", "Alle Profile anzeigen");
+        var command = new Command("list", L.T("Show all profiles"));
         command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             IReadOnlyList<ConnectionProfile> profiles = host.Store.Load();
@@ -34,7 +34,7 @@ internal static class ProfileCommands
 
             if (profiles.Count == 0)
             {
-                host.Out.MarkupLine("Keine Profile vorhanden. Anlegen mit [bold]netbox-porter profile add[/].");
+                host.Out.MarkupLine(L.T("There are no profiles. Create one with [bold]netbox-porter profile add[/]."));
                 return ExitCodes.Ok;
             }
 
@@ -44,7 +44,7 @@ internal static class ProfileCommands
                 table.AddRow(
                     Markup.Escape(profile.Name),
                     Markup.Escape(profile.BaseUrl.ToString()),
-                    profile.TokenScheme == TokenScheme.V2 ? "v2 (Bearer)" : "alt (Token)",
+                    profile.TokenScheme == TokenScheme.V2 ? "v2 (Bearer)" : L.T("legacy (Token)"),
                     Markup.Escape(TlsText(profile)),
                     $"{profile.Timeout.TotalSeconds:0} s");
             }
@@ -57,15 +57,15 @@ internal static class ProfileCommands
 
     private static Command Add(CliHost host)
     {
-        var name = new Option<string>("--name", "-n") { Description = "Eindeutiger Profilname", Required = true };
-        var url = new Option<string>("--url") { Description = "Basis-URL von NetBox, z. B. https://netbox.example.com", Required = true };
+        var name = new Option<string>("--name", "-n") { Description = L.T("Unique profile name"), Required = true };
+        var url = new Option<string>("--url") { Description = L.T("Base URL of NetBox, e.g. https://netbox.example.com"), Required = true };
         var token = TokenOption();
         var tokenStdin = TokenStdinOption();
-        var skipTls = new Option<bool>("--skip-tls-verify") { Description = "TLS-Zertifikat nicht prüfen (nur für Testsysteme)" };
+        var skipTls = new Option<bool>("--skip-tls-verify") { Description = L.T("Do not verify the TLS certificate (test systems only)") };
         var caCert = CaCertOption();
         var timeout = TimeoutOption();
 
-        var command = new Command("add", "Neues Profil anlegen") { name, url, token, tokenStdin, skipTls, caCert, timeout };
+        var command = new Command("add", L.T("Create a new profile")) { name, url, token, tokenStdin, skipTls, caCert, timeout };
         command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             string? secret = ReadToken(host, parse, token, tokenStdin, required: true);
@@ -76,7 +76,7 @@ internal static class ProfileCommands
                 parse.GetValue(caCert),
                 parse.GetValue(timeout));
             ConnectionProfile profile = host.Store.Add(draft, secret!);
-            return Saved(host, parse, profile, "angelegt");
+            return Saved(host, parse, profile, created: true);
         }));
         return command;
     }
@@ -84,15 +84,15 @@ internal static class ProfileCommands
     private static Command Edit(CliHost host)
     {
         var name = NameArgument();
-        var newName = new Option<string?>("--new-name") { Description = "Neuer Profilname" };
-        var url = new Option<string?>("--url") { Description = "Neue Basis-URL" };
+        var newName = new Option<string?>("--new-name") { Description = L.T("New profile name") };
+        var url = new Option<string?>("--url") { Description = L.T("New base URL") };
         var token = TokenOption();
         var tokenStdin = TokenStdinOption();
-        var skipTls = new Option<bool?>("--skip-tls-verify") { Description = "TLS-Zertifikat nicht prüfen: true oder false" };
-        var caCert = CaCertOption("Pfad zum CA-Zertifikat; leerer Text entfernt es");
-        var timeout = TimeoutOption("Timeout in Sekunden; 0 setzt den Standardwert");
+        var skipTls = new Option<bool?>("--skip-tls-verify") { Description = L.T("Do not verify the TLS certificate: true or false") };
+        var caCert = CaCertOption(L.T("Path of the CA certificate; an empty text removes it"));
+        var timeout = TimeoutOption(L.T("Timeout in seconds; 0 restores the default"));
 
-        var command = new Command("edit", "Profil ändern; nicht angegebene Werte bleiben erhalten")
+        var command = new Command("edit", L.T("Change a profile; values that are not given stay as they are"))
         {
             name, newName, url, token, tokenStdin, skipTls, caCert, timeout,
         };
@@ -108,7 +108,7 @@ internal static class ProfileCommands
                 parse.GetResult(caCert) is null ? current.CaCertificatePath : parse.GetValue(caCert),
                 timeoutValue);
             ConnectionProfile profile = host.Store.Update(current.Name, draft, secret);
-            return Saved(host, parse, profile, "geändert");
+            return Saved(host, parse, profile, created: false);
         }));
         return command;
     }
@@ -116,8 +116,8 @@ internal static class ProfileCommands
     private static Command Remove(CliHost host)
     {
         var name = NameArgument();
-        var yes = new Option<bool>("--yes", "-y") { Description = "Ohne Rückfrage entfernen" };
-        var command = new Command("remove", "Profil entfernen") { name, yes };
+        var yes = new Option<bool>("--yes", "-y") { Description = L.T("Remove without asking") };
+        var command = new Command("remove", L.T("Remove profile")) { name, yes };
         command.SetAction(parse => CommandRunner.Run(host, parse, () =>
         {
             ConnectionProfile profile = host.Store.Get(parse.GetValue(name)!);
@@ -125,13 +125,13 @@ internal static class ProfileCommands
             {
                 if (!host.IsInteractive || parse.GetValue(host.Json))
                 {
-                    host.WriteError("Ohne Rückfrage nur mit --yes.");
+                    host.WriteError(L.T("Without a question only with --yes."));
                     return ExitCodes.InvalidUsage;
                 }
 
-                if (!host.Out.Confirm($"Profil „{Markup.Escape(profile.Name)}“ entfernen?", defaultValue: false))
+                if (!host.Out.Confirm(L.F($"Remove the profile “{Markup.Escape(profile.Name)}”?"), defaultValue: false))
                 {
-                    host.Out.MarkupLine("Nichts geändert.");
+                    host.Out.MarkupLine(L.T("Nothing changed."));
                     return ExitCodes.Ok;
                 }
             }
@@ -143,7 +143,7 @@ internal static class ProfileCommands
             }
             else
             {
-                host.Out.MarkupLineInterpolated($"Profil [bold]{profile.Name}[/] entfernt.");
+                host.Out.MarkupLineInterpolated(L.I($"Profile [bold]{profile.Name}[/] removed."));
             }
 
             return ExitCodes.Ok;
@@ -154,7 +154,7 @@ internal static class ProfileCommands
     private static Command Test(CliHost host)
     {
         var name = NameArgument();
-        var command = new Command("test", "Verbindung, NetBox-Version, Plugins und Benutzer des Tokens prüfen") { name };
+        var command = new Command("test", L.T("Check connection, NetBox version, plugins and user of the token")) { name };
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
         {
             ConnectionProfile profile = host.Store.Get(parse.GetValue(name)!);
@@ -192,23 +192,23 @@ internal static class ProfileCommands
     private static void WriteTestResult(CliHost host, ConnectionTestResult result)
     {
         var grid = new Grid().AddColumn(new GridColumn().NoWrap()).AddColumn();
-        grid.AddRow("Profil", Markup.Escape(result.Profile.Name));
+        grid.AddRow(L.T("Profile"), Markup.Escape(result.Profile.Name));
         grid.AddRow("URL", Markup.Escape(result.Profile.BaseUrl.ToString()));
-        grid.AddRow("Token", result.Profile.TokenScheme == TokenScheme.V2 ? "v2 (Bearer)" : "alt (Token)");
+        grid.AddRow("Token", result.Profile.TokenScheme == TokenScheme.V2 ? "v2 (Bearer)" : L.T("legacy (Token)"));
         if (result.Status is { } status)
         {
             grid.AddRow("NetBox", Markup.Escape(status.FullVersion ?? status.NetBoxVersion));
             grid.AddRow("Python / Django", Markup.Escape($"{status.PythonVersion ?? "?"} / {status.DjangoVersion ?? "?"}"));
             grid.AddRow("Plugins", status.Plugins.Count == 0
-                ? "keine"
+                ? L.T("none")
                 : Markup.Escape(string.Join(", ", status.Plugins.Select(p => p.Value is null ? p.Key : $"{p.Key} {p.Value}"))));
         }
 
         if (result.User is { } user)
         {
-            grid.AddRow("Benutzer", Markup.Escape(user.Username));
-            grid.AddRow("Gruppen", user.Groups.Count == 0 ? "keine" : Markup.Escape(string.Join(", ", user.Groups)));
-            grid.AddRow("Berechtigungen", user.Permissions.Count == 0 ? "keine direkt zugewiesen" : Markup.Escape(string.Join(", ", user.Permissions)));
+            grid.AddRow(L.T("User"), Markup.Escape(user.Username));
+            grid.AddRow(L.T("Groups"), user.Groups.Count == 0 ? L.T("none") : Markup.Escape(string.Join(", ", user.Groups)));
+            grid.AddRow(L.T("Permissions"), user.Permissions.Count == 0 ? L.T("none assigned directly") : Markup.Escape(string.Join(", ", user.Permissions)));
         }
 
         host.Out.Write(grid);
@@ -219,7 +219,7 @@ internal static class ProfileCommands
 
         if (result.IsOk)
         {
-            host.Out.MarkupLine("[green]OK[/] – Verbindung und Token funktionieren.");
+            host.Out.MarkupLine(L.T("[green]OK[/] – connection and token work."));
         }
         else
         {
@@ -227,7 +227,7 @@ internal static class ProfileCommands
         }
     }
 
-    private static int Saved(CliHost host, ParseResult parse, ConnectionProfile profile, string verb)
+    private static int Saved(CliHost host, ParseResult parse, ConnectionProfile profile, bool created)
     {
         IReadOnlyList<string> warnings = ProfileValidation.Warnings(profile);
         if (parse.GetValue(host.Json))
@@ -241,7 +241,9 @@ internal static class ProfileCommands
             host.WriteWarning(warning);
         }
 
-        host.Out.MarkupLineInterpolated($"Profil [bold]{profile.Name}[/] {verb}. Verbindung prüfen mit: netbox-porter profile test {profile.Name}");
+        host.Out.MarkupLineInterpolated(created
+            ? L.I($"Profile [bold]{profile.Name}[/] created. Test the connection with: netbox-porter profile test {profile.Name}")
+            : L.I($"Profile [bold]{profile.Name}[/] changed. Test the connection with: netbox-porter profile test {profile.Name}"));
         return ExitCodes.Ok;
     }
 
@@ -255,14 +257,14 @@ internal static class ProfileCommands
         bool fromStdin = parse.GetValue(tokenStdin);
         if (value is not null && fromStdin)
         {
-            throw new ProfileException("--token und --token-stdin schließen sich aus.");
+            throw new ProfileException(L.T("--token and --token-stdin exclude each other."));
         }
 
         if (value is not null)
         {
             if (!parse.GetValue(host.Json))
             {
-                host.WriteWarning("Ein Token in der Befehlszeile landet im Verlauf der Shell. Besser --token-stdin oder die Abfrage verwenden.");
+                host.WriteWarning(L.T("A token on the command line ends up in the shell history. Better use --token-stdin or the prompt."));
             }
 
             return value;
@@ -270,7 +272,7 @@ internal static class ProfileCommands
 
         if (fromStdin)
         {
-            return host.Input.ReadLine() ?? throw new ProfileException("Auf stdin wurde kein Token übergeben.");
+            return host.Input.ReadLine() ?? throw new ProfileException(L.T("No token was passed on stdin."));
         }
 
         if (!required)
@@ -280,30 +282,30 @@ internal static class ProfileCommands
 
         if (!host.IsInteractive || parse.GetValue(host.Json))
         {
-            throw new ProfileException("Kein Token angegeben: --token-stdin oder --token verwenden.");
+            throw new ProfileException(L.T("No token given: use --token-stdin or --token."));
         }
 
-        return host.Out.Prompt(new TextPrompt<string>("API-Token:").Secret());
+        return host.Out.Prompt(new TextPrompt<string>(L.T("API token:")).Secret());
     }
 
-    private static Argument<string> NameArgument() => new("name") { Description = "Name des Profils" };
+    private static Argument<string> NameArgument() => new("name") { Description = L.T("Name of the profile") };
 
     private static Option<string?> TokenOption() =>
-        new("--token") { Description = "API-Token (alt: 40 Zeichen, v2: nbt_…); ohne Angabe wird er abgefragt" };
+        new("--token") { Description = L.T("API token (legacy: 40 characters, v2: nbt_…); it is asked for when omitted") };
 
-    private static Option<bool> TokenStdinOption() => new("--token-stdin") { Description = "API-Token als erste Zeile von stdin lesen" };
+    private static Option<bool> TokenStdinOption() => new("--token-stdin") { Description = L.T("Read the API token as the first line of stdin") };
 
-    private static Option<string?> CaCertOption(string description = "Eigenes CA-Zertifikat (PEM oder DER), dem vertraut wird") =>
-        new("--ca-cert") { Description = description };
+    private static Option<string?> CaCertOption(string? description = null) =>
+        new("--ca-cert") { Description = description ?? L.T("Own CA certificate (PEM or DER) to trust") };
 
-    private static Option<int?> TimeoutOption(string description = "Timeout in Sekunden (Standard 30)") =>
-        new("--timeout") { Description = description };
+    private static Option<int?> TimeoutOption(string? description = null) =>
+        new("--timeout") { Description = description ?? L.T("Timeout in seconds (default 30)") };
 
     private static string TlsText(ConnectionProfile profile) =>
-        profile.BaseUrl.Scheme == Uri.UriSchemeHttp ? "unverschlüsselt"
-        : profile.SkipCertificateValidation ? "nicht geprüft"
-        : profile.CaCertificatePath is not null ? "eigene CA"
-        : "geprüft";
+        profile.BaseUrl.Scheme == Uri.UriSchemeHttp ? L.T("not encrypted")
+        : profile.SkipCertificateValidation ? L.T("not verified")
+        : profile.CaCertificatePath is not null ? L.T("own CA")
+        : L.T("verified");
 
     private static object ToJson(ConnectionProfile profile) => new
     {

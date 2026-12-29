@@ -42,7 +42,7 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
     /// <exception cref="ProfileException">No such profile.</exception>
     public ConnectionProfile Get(string name) =>
         Load().FirstOrDefault(p => string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase))
-        ?? throw new ProfileException($"Das Profil „{name}“ gibt es nicht.");
+        ?? throw new ProfileException(L.F($"There is no profile “{name}”."));
 
     /// <summary>Adds a profile; the token is checked and encrypted.</summary>
     public ConnectionProfile Add(ProfileDraft draft, string token)
@@ -118,6 +118,33 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
     }
 
+    /// <summary>Language of both programs, <c>de</c> or <c>en</c>; German when none is saved or the file cannot be read.</summary>
+    public string LoadLanguage()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                return L.Normalize(ReadDocument().Language);
+            }
+            catch (ProfileException)
+            {
+                return L.German;
+            }
+        }
+    }
+
+    /// <summary>Saves the language of both programs; the profiles stay as they are.</summary>
+    public void SaveLanguage(string language)
+    {
+        lock (_lock)
+        {
+            SettingsDocument document = ReadDocument();
+            document.Language = L.Normalize(language);
+            WriteDocument(document);
+        }
+    }
+
     /// <summary>How the Windows application shows object types; <see cref="TreeLayout.Menu"/> when none is saved or the file cannot be read.</summary>
     public TreeLayout LoadTreeLayout()
     {
@@ -155,7 +182,7 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
         catch (FormatException ex)
         {
-            throw new ProfileException($"Der gespeicherte Token des Profils „{profile.Name}“ ist ungültig. Bitte neu setzen.", ex);
+            throw new ProfileException(L.F($"The stored token of the profile “{profile.Name}” is invalid. Please set it again."), ex);
         }
     }
 
@@ -188,7 +215,7 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         {
             if (i != except && string.Equals(document.Profiles[i].Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                throw new ProfileException($"Ein Profil mit dem Namen „{name}“ gibt es schon.");
+                throw new ProfileException(L.F($"A profile with the name “{name}” already exists."));
             }
         }
     }
@@ -196,7 +223,7 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
     private static int IndexOf(SettingsDocument document, string name)
     {
         int index = document.Profiles.FindIndex(p => string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
-        return index >= 0 ? index : throw new ProfileException($"Das Profil „{name}“ gibt es nicht.");
+        return index >= 0 ? index : throw new ProfileException(L.F($"There is no profile “{name}”."));
     }
 
     private SettingsDocument ReadDocument()
@@ -213,29 +240,28 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
             if (document.FormatVersion > CurrentFormatVersion)
             {
                 throw new ProfileException(
-                    $"Die Einstellungsdatei „{SettingsFile}“ stammt von einer neueren Version von NetBoxPorter (Format {document.FormatVersion}).");
+                    L.F($"The settings file “{SettingsFile}” is from a newer version of NetBoxPorter (format {document.FormatVersion})."));
             }
 
             return document;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            throw new ProfileException($"Die Einstellungsdatei „{SettingsFile}“ kann nicht gelesen werden: {ex.Message}", ex);
+            throw new ProfileException(L.F($"The settings file “{SettingsFile}” cannot be read: {ex.Message}"), ex);
         }
     }
 
     private void WriteDocument(SettingsDocument document)
     {
         document.FormatVersion = CurrentFormatVersion;
-        string? directory = Path.GetDirectoryName(SettingsFile);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         string temporary = SettingsFile + ".tmp";
         try
         {
+            if (Path.GetDirectoryName(SettingsFile) is { Length: > 0 } directory)
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             using (FileStream stream = File.Create(temporary))
             {
                 JsonSerializer.Serialize(stream, document, JsonOptions);
@@ -245,8 +271,12 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Delete(temporary);
-            throw new ProfileException($"Die Einstellungsdatei „{SettingsFile}“ kann nicht geschrieben werden: {ex.Message}", ex);
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
+
+            throw new ProfileException(L.F($"The settings file “{SettingsFile}” cannot be written: {ex.Message}"), ex);
         }
     }
 
@@ -278,6 +308,8 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         public UiTheme Theme { get; set; }
 
         public TreeLayout TreeLayout { get; set; }
+
+        public string? Language { get; set; }
 
         public List<StoredProfile> Profiles { get; set; } = [];
     }

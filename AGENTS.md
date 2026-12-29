@@ -19,7 +19,7 @@ AnWa NetBoxPorter reads data from NetBox through the REST API, writes it to JSON
 
 - The work is split into milestones (one minor version each): 0.1 profiles and connection test, 0.2 schema, endpoints and single-endpoint export with the file format in `docs/file-format.md`, 0.3 natural keys, references and `--with-dependencies`, 0.4 import plan (graph, topological sort, cycles, diff), 0.5 `--apply` (create-only, upsert, update-only, two-step cycles, component matching), 0.6 bulk requests with fallback, result log, finished README. Each milestone delivers the CLI and the GUI for its feature.
 - Implement one milestone at a time on its `feature/` branch. Merge into `main` only when the user confirms the milestone is complete; that merge is tagged `vX.Y.0`.
-- Keep `README.md` and `CHANGELOG.md` current with every behavior change.
+- Keep `README.md`, `README.de.md`, both manuals and `CHANGELOG.md` current with every behavior change.
 
 ## Decisions
 
@@ -30,7 +30,7 @@ User decisions of 2026-12-16; change them only with the user.
 - No deletions in the target. A later `--prune` is only a possibility, limited to the exported selection, visible in the plan and executed only with `--apply`.
 - Tokens are stored only on Windows, encrypted with DPAPI (`CurrentUser`). Other platforms get no token storage (`UnsupportedSecretProtector`); Core itself stays platform-independent.
 - Integration tests run against the NetBox test instance on docker3 (`http://10.50.0.9:8011`) and only when `NETBOXPORTER_IT_PROFILE` names a profile the user created. The agent may create, change and delete test data there; it never sees the token. The home NetBox `10.10.1.30:8000` is read only on request.
-- The user interface (CLI and GUI) is German. Log output for developers, identifiers and all repository content are English.
+- The user interface and all output (CLI and GUI) are available in German and English, with German as the default (user decision, 2026-12-29, replacing German only). The choice is saved in the settings file and applies to both programs. Texts are written in English in the code and XAML; the German texts are in `src/AnWa.NetBoxPorter.Core/Localization/de.json` with the English text as key, and every new text gets its German entry in the same change. Log output for developers, identifiers, JSON property names and all repository content are English.
 
 ## Stack
 
@@ -44,9 +44,17 @@ User decisions of 2026-12-16; change them only with the user.
 ## Configuration and Secrets
 
 - Profiles live in `%APPDATA%\AnWa\NetBoxPorter\settings.json` (`Environment.SpecialFolder.ApplicationData`), written atomically. A profile has a unique name, base URL, encrypted token, token format, optional "do not verify TLS", optional private CA certificate and optional timeout.
+- The environment variable `ANWA_NETBOXPORTER_DATA` (`AppPaths.OverrideVariable`) replaces the settings and the schema cache folder with one folder, for CLI and GUI. Agent runs that need no real profile set it to a folder in the scratchpad.
 - The token format is detected from the value: `nbt_` prefix means v2 (`Authorization: Bearer`), otherwise legacy (`Authorization: Token`).
 - A token never appears in logs, export files, exception messages, `ToString()` or command output. `ApiToken` holds the plain text only in memory; `ConnectionProfile` holds only the encrypted value.
 - `Environment.GetFolderPath` ignores the `APPDATA` variable. In the Claude desktop app the agent's own shell sees an app-private copy of `%APPDATA%` and `%LOCALAPPDATA%`; only the user's terminal tabs see the real settings file with the user's profiles. Commands that need a real profile (manual CLI checks, integration tests, GUI checks) run in a terminal tab. Remove test profiles afterwards with `profile remove`.
+
+## Manual and Help
+
+- The manual and the help follow "Manual and Help" in `../AGENTS.md`. `HelpBook` (Core) reads `docs/manual/manual.de.md` and `manual.en.md`, which are embedded in Core.
+- `HelpContext.Topic` gives a window or a part of it its topic: always the anchor of the German heading. The English topic is the one at the same place, so both manuals keep the same headings in the same order. A window with a topic gets the help button by itself.
+- In the manual, only labels of the application are bold, exactly as they are written in the user interface of that language.
+- The pictures exist once per language (`<name>.de.png`, `<name>.en.png`). After a visible change of a window, take them again with `pwsh tools/New-ManualPictures.ps1`: it runs the built application with a data folder of its own against `tools/netbox-demo-server.py`, so it needs no real NetBox. Check the pictures afterwards.
 
 ## Version
 

@@ -26,8 +26,8 @@ public static class SecretProtectors
 /// <summary>Protector for platforms without secure token storage: every call fails with a clear message.</summary>
 public sealed class UnsupportedSecretProtector : ISecretProtector
 {
-    private const string Message =
-        "Tokens können nur unter Windows gespeichert werden (Verschlüsselung mit DPAPI). Andere Plattformen werden dafür nicht unterstützt.";
+    private static string Message =>
+        L.T("Tokens can be stored on Windows only (encrypted with DPAPI). Other platforms are not supported for this.");
 
     public string Protect(string plaintext) => throw new SecretProtectionException(Message);
 

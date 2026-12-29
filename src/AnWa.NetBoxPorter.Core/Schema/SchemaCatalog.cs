@@ -104,12 +104,12 @@ public sealed class SchemaCatalog
         {
             if (raw.StartsWith("plugins", StringComparison.OrdinalIgnoreCase))
             {
-                throw new SchemaException($"„{raw}“: Plugin-Endpunkte werden nicht unterstützt.");
+                throw new SchemaException(L.F($"“{raw}”: plugin endpoints are not supported."));
             }
 
             if (NeverExported.Contains(raw) || raw.Equals("users.token", StringComparison.OrdinalIgnoreCase))
             {
-                throw new SchemaException($"„{raw}“ wird nie exportiert, weil es Geheimnisse enthält.");
+                throw new SchemaException(L.F($"“{raw}” is never exported, because it contains secrets."));
             }
 
             if (Find(raw) is { } type)
@@ -121,7 +121,7 @@ public sealed class SchemaCatalog
             List<ObjectTypeInfo> app = Types.Where(t => t.App.Equals(raw, StringComparison.OrdinalIgnoreCase) && t.InAppSelection).ToList();
             if (app.Count == 0)
             {
-                throw new SchemaException($"„{raw}“ ist weder ein Bereich noch ein Endpunkt dieser NetBox-Instanz. Die Liste zeigt „netbox-porter endpoints“.");
+                throw new SchemaException(L.F($"“{raw}” is neither an app nor an endpoint of this NetBox instance. “netbox-porter endpoints” shows the list."));
             }
 
             selected.UnionWith(app);
@@ -141,7 +141,7 @@ public sealed class SchemaCatalog
         }
         catch (JsonException ex)
         {
-            throw new SchemaException("Das OpenAPI-Schema ist kein gültiges JSON.", ex);
+            throw new SchemaException(L.T("The OpenAPI schema is not valid JSON."), ex);
         }
     }
 
@@ -150,7 +150,7 @@ public sealed class SchemaCatalog
         if (!root.TryGetProperty("paths", out JsonElement paths) || !root.TryGetProperty("components", out JsonElement components)
             || !components.TryGetProperty("schemas", out JsonElement schemas))
         {
-            throw new SchemaException("Das Dokument ist kein OpenAPI-Schema von NetBox (paths oder components fehlen).");
+            throw new SchemaException(L.T("The document is not an OpenAPI schema of NetBox (paths or components are missing)."));
         }
 
         string version = root.TryGetProperty("info", out JsonElement info) && info.TryGetProperty("version", out JsonElement v)
@@ -210,7 +210,7 @@ public sealed class SchemaCatalog
 
         types.Sort((a, b) => string.CompareOrdinal(a.Endpoint, b.Endpoint));
         return types.Count == 0
-            ? throw new SchemaException("Das OpenAPI-Schema enthält keine exportierbaren Endpunkte.")
+            ? throw new SchemaException(L.T("The OpenAPI schema contains no exportable endpoints."))
             : new SchemaCatalog(version, types);
     }
 

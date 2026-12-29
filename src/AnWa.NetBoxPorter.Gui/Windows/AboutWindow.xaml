@@ -1,10 +1,13 @@
 <aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.AboutWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 xmlns:help="clr-namespace:AnWa.NetBoxPorter.Gui.Help"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
                  Style="{StaticResource AppDialog}"
-                 Title="Über AnWa NetBoxPorter"
+                 help:HelpContext.Topic="daten-und-einstellungen"
+                 Title="{w:Text 'About AnWa NetBoxPorter'}"
                  Width="680"
                  SizeToContent="Height"
                  ResizeMode="NoResize"
@@ -15,13 +18,13 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" Click="OnCopyClick"
-                            ToolTip="Alle Angaben in die Zwischenablage kopieren">
+                            ToolTip="{w:Text 'Copy all details to the clipboard'}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Kind="ContentCopy" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Kopieren" VerticalAlignment="Center" />
+                            <TextBlock Text="{w:Text 'Copy'}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Content="Schließen" MinWidth="96" IsDefault="True" IsCancel="True" Click="OnCloseClick" />
+                    <Button Content="{w:Text 'Close'}" MinWidth="96" IsDefault="True" IsCancel="True" Click="OnCloseClick" />
                 </StackPanel>
                 <TextBlock x:Name="CopiedText" Style="{StaticResource AnWaSoft.Text.Muted}" VerticalAlignment="Center" />
             </DockPanel>
@@ -33,7 +36,7 @@
                 <TextBlock x:Name="TitleText" Style="{StaticResource AnWaSoft.Text.Headline}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                       Text="Überträgt Daten zwischen NetBox-Instanzen: Export über die REST-API in JSON- oder YAML-Dateien mit natürlichen Schlüsseln statt IDs, Import mit Plan, Auswahl und Abhängigkeiten." />
+                       Text="{w:Text 'Transfers data between NetBox instances: export through the REST API to JSON or YAML files with natural keys instead of IDs, import with plan, selection and dependencies.'}" />
             <ItemsControl x:Name="FactList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>

@@ -73,15 +73,15 @@ public sealed class Exporter(NetBoxClient client, SchemaCatalog catalog)
             {
                 ObjectTypeInfo scoped = catalog.Find(filter.Scope) is { } t && types.Contains(t)
                     ? t
-                    : throw new SchemaException($"Filter „{filter}“: „{filter.Scope}“ ist nicht ausgewählt.");
+                    : throw new SchemaException(L.F($"Filter “{filter}”: “{filter.Scope}” is not selected."));
                 if (!scoped.FilterParameters.TryGetValue(filter.Name, out string? expected))
                 {
-                    throw new SchemaException($"Filter „{filter}“: {scoped.Endpoint} kennt den Filter „{filter.Name}“ nicht.");
+                    throw new SchemaException(L.F($"Filter “{filter}”: {scoped.Endpoint} does not know the filter “{filter.Name}”."));
                 }
 
                 if (!scoped.AcceptsFilter(filter.Name, filter.Value))
                 {
-                    throw new SchemaException($"Filter „{filter}“: {scoped.Endpoint} erwartet für „{filter.Name}“ einen Wert vom Typ {expected}.");
+                    throw new SchemaException(L.F($"Filter “{filter}”: {scoped.Endpoint} expects a value of type {expected} for “{filter.Name}”."));
                 }
 
                 continue;
@@ -90,12 +90,12 @@ public sealed class Exporter(NetBoxClient client, SchemaCatalog catalog)
             List<ObjectTypeInfo> ignoring = types.Where(t => !t.AcceptsFilter(filter.Name, filter.Value)).ToList();
             if (ignoring.Count == types.Count)
             {
-                throw new SchemaException($"Filter „{filter}“: kein ausgewählter Endpunkt kennt den Filter „{filter.Name}“ mit einem solchen Wert.");
+                throw new SchemaException(L.F($"Filter “{filter}”: no selected endpoint knows the filter “{filter.Name}” with such a value."));
             }
 
             if (ignoring.Count > 0)
             {
-                warnings.Add($"Filter „{filter}“ gilt nicht für {string.Join(", ", ignoring.Select(t => t.Endpoint))}; dort wird ungefiltert exportiert.");
+                warnings.Add(L.F($"Filter “{filter}” does not apply to {string.Join(", ", ignoring.Select(t => t.Endpoint))}; these are exported without it."));
             }
         }
 
@@ -189,8 +189,7 @@ public sealed class Exporter(NetBoxClient client, SchemaCatalog catalog)
         if (unavailable > 0)
         {
             string examples = string.Join(", ", keys.Unavailable.Take(5));
-            document.Warnings.Add($"{unavailable} referenzierte Objekte konnten nicht gelesen werden (gelöscht, ohne Berechtigung oder unbekannter Typ), z. B. {examples}; "
-                + "ihre Referenzen enthalten nur die Quell-ID.");
+            document.Warnings.Add(L.F($"{unavailable} referenced objects could not be read (deleted, no permission or unknown type), e.g. {examples}; their references contain only the source ID."));
         }
 
         return document;
@@ -230,8 +229,8 @@ public sealed class Exporter(NetBoxClient client, SchemaCatalog catalog)
             {
                 if (skipped.Count > 0)
                 {
-                    document.Warnings.Add("Nicht als Abhängigkeit exportiert (nur als Referenz mit Schlüssel): "
-                        + string.Join(", ", skipped.Select(s => $"{s.Value} × {s.Key}")) + ". Bei Bedarf ausdrücklich auswählen.");
+                    string list = string.Join(", ", skipped.Select(s => $"{s.Value} × {s.Key}"));
+                    document.Warnings.Add(L.F($"Not exported as dependencies (only as references with a key): {list}. Select them explicitly if you need them."));
                 }
 
                 return;
@@ -254,7 +253,7 @@ public sealed class Exporter(NetBoxClient client, SchemaCatalog catalog)
                     }
                     catch (NetBoxApiException ex) when (ex.StatusCode is 403 or 404)
                     {
-                        document.Warnings.Add($"Abhängigkeiten vom Typ {type.Name} können nicht gelesen werden: {ex.Message}");
+                        document.Warnings.Add(L.F($"Dependencies of type {type.Name} cannot be read: {ex.Message}"));
                         continue;
                     }
 

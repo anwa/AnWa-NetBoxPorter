@@ -69,24 +69,24 @@ public sealed class ConnectionTester(INetBoxClientFactory clientFactory)
 
         if (status.Plugins.Count > 0)
         {
-            warnings.Add($"Installierte Plugins ({string.Join(", ", status.Plugins.Keys)}) werden von NetBoxPorter nicht unterstützt und beim Export und Import ignoriert.");
+            warnings.Add(L.F($"NetBoxPorter does not support the installed plugins ({string.Join(", ", status.Plugins.Keys)}) and ignores them on export and import."));
         }
 
         if (user.Groups.Count == 0 && user.Permissions.Count == 0)
         {
-            warnings.Add("Dem Benutzer sind weder Gruppen noch Berechtigungen direkt zugewiesen. Ob er Superuser ist und ob der Token schreiben darf, gibt die API nicht preis.");
+            warnings.Add(L.T("The user has neither groups nor directly assigned permissions. The API does not reveal whether the user is a superuser or whether the token may write."));
         }
 
         if (status.Version is not { } version)
         {
             return new(profile, ConnectionTestOutcome.Unsupported, status, user, warnings,
-                $"Die NetBox-Version „{status.NetBoxVersion}“ kann nicht gelesen werden.");
+                L.F($"The NetBox version “{status.NetBoxVersion}” cannot be read."));
         }
 
         if (!version.IsSupported)
         {
             return new(profile, ConnectionTestOutcome.Unsupported, status, user, warnings,
-                $"NetBox {version} wird nicht unterstützt; mindestens {NetBoxVersion.MinimumSupported} ist nötig.");
+                L.F($"NetBox {version} is not supported; at least {NetBoxVersion.MinimumSupported} is required."));
         }
 
         return new(profile, ConnectionTestOutcome.Ok, status, user, warnings, null);

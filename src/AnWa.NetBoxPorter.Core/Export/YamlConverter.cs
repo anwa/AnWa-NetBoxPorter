@@ -118,7 +118,7 @@ internal static partial class YamlConverter
                 };
 
             default:
-                throw new ExportFileException($"Nicht unterstützter YAML-Knoten in Zeile {node.Start.Line}.");
+                throw new ExportFileException(L.F($"Unsupported YAML node in line {node.Start.Line}."));
         }
     }
 
@@ -134,7 +134,7 @@ internal static partial class YamlConverter
 
     private static string NormalizeNumber(string text) =>
         SpecialNumberPattern().IsMatch(text)
-            ? throw new ExportFileException($"Der YAML-Wert „{text}“ ist keine in JSON darstellbare Zahl.")
+            ? throw new ExportFileException(L.F($"The YAML value “{text}” is not a number that JSON can hold."))
             : text.StartsWith('+') ? text[1..] : text;
 
     /// <summary>
