@@ -1,5 +1,7 @@
 # AnWa NetBoxPorter
 
+**English** | [Deutsch](README.de.md)
+
 AnWa NetBoxPorter moves data between NetBox instances. It reads objects through the NetBox REST API, writes them to JSON or YAML files and imports these files into another NetBox. References between objects are written as natural keys (for example a site by its slug) instead of numeric IDs, because IDs differ between instances.
 
 It comes as a command-line tool (`netbox-porter`) and a Windows application (`NetBoxPorter`). The user interface is German.
