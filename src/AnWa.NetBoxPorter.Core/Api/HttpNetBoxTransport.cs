@@ -65,11 +65,11 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new NetBoxConnectionException(
-                $"{BaseUrl.Host} hat nicht innerhalb von {limit.TotalSeconds:0} Sekunden geantwortet.", ex);
+                L.F($"{BaseUrl.Host} did not answer within {limit.TotalSeconds:0} seconds."), ex);
         }
         catch (HttpRequestException ex)
         {
-            throw new NetBoxConnectionException($"Keine Verbindung zu {BaseUrl.Host}: {Describe(ex)}", ex);
+            throw new NetBoxConnectionException(L.F($"No connection to {BaseUrl.Host}: {Describe(ex)}"), ex);
         }
     }
 
@@ -79,7 +79,7 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
     {
         if (ex.InnerException is AuthenticationException)
         {
-            return "Das TLS-Zertifikat des Servers ist nicht vertrauenswürdig. Ein eigenes CA-Zertifikat im Profil angeben oder die Prüfung nur für Testsysteme abschalten.";
+            return L.T("The TLS certificate of the server is not trusted. Enter your own CA certificate in the profile, or switch the check off for test systems only.");
         }
 
         return ex.InnerException?.Message ?? ex.Message;
@@ -139,7 +139,7 @@ public sealed class HttpNetBoxTransport : INetBoxTransport
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            throw new NetBoxConnectionException($"Das CA-Zertifikat „{path}“ kann nicht gelesen werden: {ex.Message}", ex);
+            throw new NetBoxConnectionException(L.F($"The CA certificate “{path}” cannot be read: {ex.Message}"), ex);
         }
     }
 }

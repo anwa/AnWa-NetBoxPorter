@@ -9,7 +9,7 @@ using AnWaSoft.Design.Wpf.Controls;
 
 namespace AnWa.NetBoxPorter.Gui.Windows;
 
-/// <summary>Version, runtime, paths and license of the application; "Kopieren" puts them on the clipboard for a bug report.</summary>
+/// <summary>Version, runtime, paths and license of the application; L.T("Copy") puts them on the clipboard for a bug report.</summary>
 public partial class AboutWindow : ChromeWindow
 {
     private const string ProjectUrl = "https://github.com/anwa/AnWa-NetBoxPorter";
@@ -23,13 +23,13 @@ public partial class AboutWindow : ChromeWindow
         _facts =
         [
             new("Version", AppVersion.Current),
-            new("Laufzeit", RuntimeInformation.FrameworkDescription),
-            new("Betriebssystem", $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})"),
-            new("Programmordner", AppContext.BaseDirectory.TrimEnd('\\')),
-            new("Einstellungen", settingsFile),
-            new("Schema-Cache", schemaCacheDirectory),
-            new("Projektseite", ProjectUrl),
-            new("Lizenz", "MIT-Lizenz"),
+            new(L.T("Runtime"), RuntimeInformation.FrameworkDescription),
+            new(L.T("Operating system"), $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})"),
+            new(L.T("Program folder"), AppContext.BaseDirectory.TrimEnd('\\')),
+            new(L.T("Settings"), settingsFile),
+            new(L.T("Schema cache"), schemaCacheDirectory),
+            new(L.T("Project page"), ProjectUrl),
+            new(L.T("License"), L.T("MIT License")),
         ];
 
         TitleText.Text = "AnWa NetBoxPorter " + AppVersion.Current;
@@ -48,11 +48,11 @@ public partial class AboutWindow : ChromeWindow
         try
         {
             Clipboard.SetText(text.ToString());
-            CopiedText.Text = "In die Zwischenablage kopiert.";
+            CopiedText.Text = L.T("Copied to the clipboard.");
         }
         catch (COMException)
         {
-            CopiedText.Text = "Die Zwischenablage ist belegt; bitte noch einmal versuchen.";
+            CopiedText.Text = L.T("The clipboard is in use; please try again.");
         }
     }
 

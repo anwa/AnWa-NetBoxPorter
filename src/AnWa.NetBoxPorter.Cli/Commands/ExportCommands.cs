@@ -17,8 +17,8 @@ internal static class ExportCommands
     {
         var profile = SchemaCommands.ProfileOption();
         var refresh = RefreshOption();
-        var app = new Option<string?>("--app", "-a") { Description = "Nur die Endpunkte dieses Bereichs, z. B. dcim" };
-        var command = new Command("endpoints", "Exportierbare Endpunkte einer NetBox-Instanz anzeigen") { profile, app, refresh };
+        var app = new Option<string?>("--app", "-a") { Description = L.T("Only the endpoints of this app, e.g. dcim") };
+        var command = new Command("endpoints", L.T("Show the exportable endpoints of a NetBox instance")) { profile, app, refresh };
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
         {
             ConnectionProfile connection = host.Store.Get(parse.GetValue(profile)!);
@@ -30,7 +30,7 @@ internal static class ExportCommands
                 .ToList();
             if (types.Count == 0)
             {
-                return CommandRunner.Fail(host, parse, $"Der Bereich „{appFilter}“ hat keine exportierbaren Endpunkte.", ExitCodes.InvalidUsage);
+                return CommandRunner.Fail(host, parse, L.F($"The app “{appFilter}” has no exportable endpoints."), ExitCodes.InvalidUsage);
             }
 
             if (parse.GetValue(host.Json))
@@ -53,18 +53,20 @@ internal static class ExportCommands
                 return ExitCodes.Ok;
             }
 
-            var table = new Table().Border(TableBorder.Rounded).AddColumn("Bereich").AddColumn("Endpunkt").AddColumn("Typ").AddColumn("Hinweis");
+            var table = new Table().Border(TableBorder.Rounded).AddColumn(L.T("App")).AddColumn(L.T("Endpoint")).AddColumn(L.T("Type")).AddColumn(L.T("Note"));
             foreach (ObjectTypeInfo type in types)
             {
                 table.AddRow(
                     Markup.Escape(type.App),
                     Markup.Escape(type.Endpoint),
                     Markup.Escape(type.Name),
-                    type.InAppSelection ? string.Empty : "[grey]nur einzeln wählbar[/]");
+                    type.InAppSelection ? string.Empty : L.T("[grey]only selectable on its own[/]"));
             }
 
             host.Out.Write(table);
-            host.Out.MarkupLineInterpolated($"{types.Count} Endpunkte, NetBox {loaded.Catalog.NetBoxVersion}{(loaded.FromCache ? " (Schema aus dem Cache)" : string.Empty)}");
+            host.Out.MarkupLineInterpolated(loaded.FromCache
+                ? L.I($"{types.Count} endpoints, NetBox {loaded.Catalog.NetBoxVersion} (schema from the cache)")
+                : L.I($"{types.Count} endpoints, NetBox {loaded.Catalog.NetBoxVersion}"));
             return ExitCodes.Ok;
         }));
         return command;
@@ -76,27 +78,27 @@ internal static class ExportCommands
         var refresh = RefreshOption();
         var select = new Option<string[]>("--select", "-s")
         {
-            Description = "Bereiche (dcim), Endpunkte (dcim.sites) oder Typen (dcim.site); mehrfach oder mit Komma getrennt",
+            Description = L.T("Apps (dcim), endpoints (dcim.sites) or types (dcim.site); several times or separated by commas"),
             Required = true,
             AllowMultipleArgumentsPerToken = true,
         };
         var filter = new Option<string[]>("--filter", "-f")
         {
-            Description = "NetBox-Filter name=wert für alle Endpunkte oder endpunkt:name=wert für einen; mehrfach möglich",
+            Description = L.T("NetBox filter name=value for all endpoints or endpoint:name=value for one; can be repeated"),
         };
-        var format = new Option<ExportFormat?>("--format") { Description = "json oder yaml; Vorgabe: Dateiendung von --out, sonst yaml" };
+        var format = new Option<ExportFormat?>("--format") { Description = L.T("json or yaml; default: file extension of --out, otherwise yaml") };
         var output = new Option<string>("--out", "-o")
         {
-            Description = "Zieldatei (.json, .yaml, .yml) oder Ordner für eine Datei je Objekttyp",
+            Description = L.T("Target file (.json, .yaml, .yml) or folder for one file per object type"),
             Required = true,
         };
         var withDependencies = new Option<bool>("--with-dependencies", "-d")
         {
-            Description = "Alle Objekte mitexportieren, auf die die Auswahl verweist (transitiv)",
+            Description = L.T("Also export all objects that the selection refers to (transitively)"),
         };
         var pageSize = new Option<int>("--page-size")
         {
-            Description = $"Objekte je Anfrage (1 bis {ExportRequest.MaxPageSize})",
+            Description = L.F($"Objects per request (1 to {ExportRequest.MaxPageSize})"),
             DefaultValueFactory = _ => ExportRequest.DefaultPageSize,
         };
         pageSize.Validators.Add(result =>
@@ -104,11 +106,11 @@ internal static class ExportCommands
             int value = result.GetValueOrDefault<int>();
             if (value is < 1 or > ExportRequest.MaxPageSize)
             {
-                result.AddError($"--page-size muss zwischen 1 und {ExportRequest.MaxPageSize} liegen.");
+                result.AddError(L.F($"--page-size must be between 1 and {ExportRequest.MaxPageSize}."));
             }
         });
 
-        var command = new Command("export", "Objekte einer NetBox-Instanz in JSON- oder YAML-Dateien exportieren")
+        var command = new Command("export", L.T("Export objects of a NetBox instance to JSON or YAML files"))
         {
             profile, select, filter, withDependencies, format, output, pageSize, refresh,
         };
@@ -119,7 +121,7 @@ internal static class ExportCommands
             ExportFormat? requested = parse.GetValue(format);
             if (byPath is not null && requested is not null && byPath != requested)
             {
-                return CommandRunner.Fail(host, parse, $"--format {requested.ToString()!.ToLowerInvariant()} passt nicht zur Dateiendung von „{target}“.", ExitCodes.InvalidUsage);
+                return CommandRunner.Fail(host, parse, L.F($"--format {requested.ToString()!.ToLowerInvariant()} does not match the file extension of “{target}”."), ExitCodes.InvalidUsage);
             }
 
             List<ExportFilter> filters;
@@ -155,9 +157,9 @@ internal static class ExportCommands
                 {
                     string line = p.Phase switch
                     {
-                        ExportPhase.Dependencies => $"Abhängigkeiten {p.Type}: {p.Read}",
-                        ExportPhase.Keys => $"Schlüssel für {p.Total} referenzierte Objekte",
-                        _ => $"{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read} von {p.Total}",
+                        ExportPhase.Dependencies => L.F($"Dependencies {p.Type}: {p.Read}"),
+                        ExportPhase.Keys => L.F($"Keys for {p.Total} referenced objects"),
+                        _ => L.F($"{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read} of {p.Total}"),
                     };
                     host.Error.MarkupLineInterpolated($"[grey]{line}[/]");
                 }
@@ -187,10 +189,10 @@ internal static class ExportCommands
                 host.WriteWarning(warning);
             }
 
-            var table = new Table().Border(TableBorder.Rounded).AddColumn("Typ").AddColumn(new TableColumn("Objekte").RightAligned());
+            var table = new Table().Border(TableBorder.Rounded).AddColumn(L.T("Type")).AddColumn(new TableColumn(L.T("Objects")).RightAligned());
             if (document.Dependencies.Count > 0)
             {
-                table.AddColumn(new TableColumn("davon Abhängigkeiten").RightAligned());
+                table.AddColumn(new TableColumn(L.T("of these dependencies")).RightAligned());
             }
 
             foreach ((string type, List<System.Text.Json.Nodes.JsonObject> objects) in document.Objects.Where(o => o.Value.Count > 0))
@@ -215,10 +217,10 @@ internal static class ExportCommands
 
             if (empty > 0)
             {
-                host.Out.MarkupLineInterpolated($"[grey]{empty} ausgewählte Typen ohne Objekte.[/]");
+                host.Out.MarkupLineInterpolated(L.I($"[grey]{empty} selected types without objects.[/]"));
             }
 
-            host.Out.MarkupLineInterpolated($"{document.ObjectCount} Objekte aus [bold]{connection.Name}[/] exportiert:");
+            host.Out.MarkupLineInterpolated(L.I($"{document.ObjectCount} objects exported from [bold]{connection.Name}[/]:"));
             foreach (string file in files)
             {
                 host.Out.WriteLine("  " + file);
@@ -229,5 +231,5 @@ internal static class ExportCommands
         return command;
     }
 
-    internal static Option<bool> RefreshOption() => new("--refresh-schema") { Description = "Schema neu vom Server laden statt aus dem Cache" };
+    internal static Option<bool> RefreshOption() => new("--refresh-schema") { Description = L.T("Load the schema from the server again instead of the cache") };
 }

@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AnWa.NetBoxPorter.Core.Localization" />
+    <EmbeddedResource Include="Localization/de.json" LogicalName="Localization/de.json" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AnWa.NetBoxPorter.Tests" />
   </ItemGroup>
 </Project>

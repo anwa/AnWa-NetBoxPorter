@@ -51,7 +51,7 @@ internal static class CommandRunner
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Fail(host, parse, $"Dateizugriff fehlgeschlagen: {ex.Message}", ExitCodes.InvalidUsage);
+            return Fail(host, parse, L.F($"File access failed: {ex.Message}"), ExitCodes.InvalidUsage);
         }
     }
 

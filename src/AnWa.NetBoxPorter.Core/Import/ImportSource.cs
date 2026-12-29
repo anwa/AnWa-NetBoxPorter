@@ -61,7 +61,7 @@ public static class ImportSource
                     .ToList();
                 if (!files.Any())
                 {
-                    throw new ExportFileException($"Der Ordner „{path}“ enthält keine JSON- oder YAML-Dateien.");
+                    throw new ExportFileException(L.F($"The folder “{path}” contains no JSON or YAML files."));
                 }
             }
             else if (File.Exists(path))
@@ -70,7 +70,7 @@ public static class ImportSource
             }
             else
             {
-                throw new ExportFileException($"„{path}“ gibt es nicht.");
+                throw new ExportFileException(L.F($"“{path}” does not exist."));
             }
 
             foreach (string file in files)
@@ -89,7 +89,7 @@ public static class ImportSource
                     {
                         if (SourceId(item) is not { } id)
                         {
-                            throw new ExportFileException($"„{file}“: ein Objekt von {type} hat kein „$id“.");
+                            throw new ExportFileException(L.F($"“{file}”: an object of {type} has no “$id”."));
                         }
 
                         string canonical = JsonCanon.Of(item);
@@ -97,7 +97,7 @@ public static class ImportSource
                         {
                             if (earlier.Canonical != canonical)
                             {
-                                throw new ExportFileException($"{type} $id {id} steht in „{earlier.File}“ und „{file}“ mit verschiedenem Inhalt.");
+                                throw new ExportFileException(L.F($"{type} $id {id} is in “{earlier.File}” and “{file}” with different content."));
                             }
 
                             continue;

@@ -23,8 +23,8 @@ public partial class ProfileWindow : ChromeWindow
         _existing = existing;
         InitializeComponent();
 
-        Title = existing is null ? "Neues Profil" : $"Profil „{existing.Name}“ bearbeiten";
-        SaveButton.Content = existing is null ? "Anlegen" : "Übernehmen";
+        Title = existing is null ? L.T("New profile") : L.F($"Edit profile “{existing.Name}”");
+        SaveButton.Content = existing is null ? L.T("Create") : L.T("Apply");
         if (existing is not null)
         {
             NameBox.Text = existing.Name;
@@ -32,11 +32,11 @@ public partial class ProfileWindow : ChromeWindow
             SkipTlsBox.IsChecked = existing.SkipCertificateValidation;
             CaBox.Text = existing.CaCertificatePath ?? string.Empty;
             TimeoutBox.Text = existing.TimeoutSeconds?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
-            MaterialDesignThemes.Wpf.HintAssist.SetHelperText(TokenBox, "Leer lassen, um den gespeicherten Token zu behalten");
+            MaterialDesignThemes.Wpf.HintAssist.SetHelperText(TokenBox, L.T("Leave empty to keep the stored token"));
         }
         else
         {
-            MaterialDesignThemes.Wpf.HintAssist.SetHelperText(TokenBox, "Alter Token (40 Zeichen) oder v2-Token (nbt_…); wird verschlüsselt gespeichert");
+            MaterialDesignThemes.Wpf.HintAssist.SetHelperText(TokenBox, L.T("Legacy token (40 characters) or v2 token (nbt_…); it is stored encrypted"));
         }
 
         Loaded += (_, _) =>
@@ -53,8 +53,8 @@ public partial class ProfileWindow : ChromeWindow
     {
         var dialog = new OpenFileDialog
         {
-            Title = "CA-Zertifikat auswählen",
-            Filter = "Zertifikate (*.pem;*.crt;*.cer;*.der)|*.pem;*.crt;*.cer;*.der|Alle Dateien (*.*)|*.*",
+            Title = L.T("Select CA certificate"),
+            Filter = L.T("Certificates (*.pem;*.crt;*.cer;*.der)|*.pem;*.crt;*.cer;*.der|All files (*.*)|*.*"),
         };
         if (dialog.ShowDialog(this) == true)
         {
@@ -69,7 +69,7 @@ public partial class ProfileWindow : ChromeWindow
         {
             if (!int.TryParse(TimeoutBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int seconds))
             {
-                MessageDialog.Show(this, "Das Timeout muss eine ganze Zahl in Sekunden sein.", Title, StatusKind.Warning);
+                MessageDialog.Show(this, L.T("The timeout must be a whole number of seconds."), Title, StatusKind.Warning);
                 TimeoutBox.Focus();
                 return;
             }

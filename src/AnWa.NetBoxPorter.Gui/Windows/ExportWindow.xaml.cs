@@ -46,7 +46,7 @@ public partial class ExportWindow : ChromeWindow
         InitializeComponent();
         _layout = store.LoadTreeLayout();
         (_layout == TreeLayout.Api ? ApiLayoutRadio : MenuLayoutRadio).IsChecked = true;
-        Title = $"Export aus „{profile.Name}“";
+        Title = L.F($"Export from “{profile.Name}”");
         Subtitle = profile.BaseUrl.ToString();
         TargetBox.Text = DefaultTarget();
         Loaded += async (_, _) => await LoadCatalogAsync(refresh: false);
@@ -74,7 +74,7 @@ public partial class ExportWindow : ChromeWindow
         using var cancellation = new CancellationTokenSource();
         _work = cancellation;
         SetBusy(true, loading: true);
-        CatalogInfo.Text = refresh ? "Schema wird vom Server geladen …" : "Schema wird geladen …";
+        CatalogInfo.Text = refresh ? L.T("Loading the schema from the server …") : L.T("Loading the schema …");
         try
         {
             // Status, schema download (up to minutes on a slow server) and parsing run on the thread pool.
@@ -87,23 +87,23 @@ public partial class ExportWindow : ChromeWindow
             HashSet<string> previous = CheckedTypes();
             _catalog = loaded.Catalog;
             ShowTree(previous);
-            CatalogInfo.Text = $"NetBox {loaded.Catalog.NetBoxVersion}, {loaded.Catalog.Types.Count} Endpunkte"
-                + (loaded.FromCache ? " (Schema aus dem Cache)" : string.Empty);
+            CatalogInfo.Text = L.F($"NetBox {loaded.Catalog.NetBoxVersion}, {loaded.Catalog.Types.Count} endpoints")
+                + (loaded.FromCache ? L.T(" (schema from the cache)") : string.Empty);
         }
         catch (OperationCanceledException)
         {
-            CatalogInfo.Text = "Laden des Schemas abgebrochen.";
+            CatalogInfo.Text = L.T("Loading the schema was cancelled.");
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            CatalogInfo.Text = "Das Schema konnte nicht geladen werden.";
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Schema nicht geladen", ex.Message);
+            CatalogInfo.Text = L.T("The schema could not be loaded.");
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Schema not loaded"), ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Loading the schema failed unexpectedly");
-            CatalogInfo.Text = "Das Schema konnte nicht geladen werden.";
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            CatalogInfo.Text = L.T("The schema could not be loaded.");
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -122,14 +122,14 @@ public partial class ExportWindow : ChromeWindow
         List<ObjectTypeInfo> types = TypeNode.Checked(_tree).Select(l => l.Info!).ToList();
         if (types.Count == 0)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Nichts ausgewählt", "Mindestens einen Endpunkt auswählen.");
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("Nothing selected"), L.T("Select at least one endpoint."));
             return;
         }
 
         string target = TargetBox.Text.Trim();
         if (!TryCheckTarget(target, out string? targetError))
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Ziel prüfen", targetError!);
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("Check the target"), targetError!);
             return;
         }
 
@@ -144,7 +144,7 @@ public partial class ExportWindow : ChromeWindow
         }
         catch (Exception ex) when (ex is FormatException or SchemaException)
         {
-            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, "Filter prüfen", ex.Message);
+            ShowBanner(StatusKind.Warning, PackIconKind.AlertCircle, L.T("Check the filter"), ex.Message);
             return;
         }
 
@@ -164,15 +164,15 @@ public partial class ExportWindow : ChromeWindow
             {
                 Progress.IsIndeterminate = true;
                 ProgressText.Text = p.Phase == ExportPhase.Dependencies
-                    ? $"Abhängigkeiten: {p.Type} ({p.Read:N0})"
-                    : $"Schlüssel für {p.Total:N0} referenzierte Objekte";
+                    ? L.F($"Dependencies: {p.Type} ({p.Read:N0})")
+                    : L.F($"Keys for {p.Total:N0} referenced objects");
                 return;
             }
 
             Progress.IsIndeterminate = false;
             Progress.Maximum = p.TypeCount;
             Progress.Value = p.TypeIndex - 1 + (p.Total == 0 ? 1 : (double)p.Read / p.Total);
-            ProgressText.Text = $"{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read:N0} von {p.Total:N0}";
+            ProgressText.Text = L.F($"{p.TypeIndex}/{p.TypeCount} {p.Type}: {p.Read:N0} of {p.Total:N0}");
         });
 
         try
@@ -185,27 +185,29 @@ public partial class ExportWindow : ChromeWindow
                 return (exported, ExportFileWriter.Write(exported, target, format));
             }, cancellation.Token);
 
-            string where = files.Count == 1 ? files[0] : $"{files.Count} Dateien in {target}";
+            string where = files.Count == 1 ? files[0] : L.F($"{files.Count} files in {target}");
             int dependencies = document.Dependencies.Values.Sum();
             ShowBanner(document.Warnings.Count == 0 ? StatusKind.Ok : StatusKind.Warning,
                 document.Warnings.Count == 0 ? PackIconKind.CheckCircle : PackIconKind.AlertCircle,
-                "Export abgeschlossen",
-                $"{document.ObjectCount:N0} Objekte gespeichert{(dependencies > 0 ? $", davon {dependencies:N0} als Abhängigkeiten" : string.Empty)}: {where}");
+                L.T("Export finished"),
+                dependencies > 0
+                    ? L.F($"{document.ObjectCount:N0} objects saved, {dependencies:N0} of them as dependencies: {where}")
+                    : L.F($"{document.ObjectCount:N0} objects saved: {where}"));
             WarningList.ItemsSource = warnings.Concat(document.Warnings).ToList();
             ShowSummary(document);
         }
         catch (OperationCanceledException)
         {
-            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, "Abgebrochen", "Der Export wurde abgebrochen; es wurde keine Datei geschrieben.");
+            ShowBanner(StatusKind.Neutral, PackIconKind.CancelOutline, L.T("Cancelled"), L.T("The export was cancelled; no file was written."));
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, "Export fehlgeschlagen", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.CloseCircle, L.T("Export failed"), ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Export failed unexpectedly");
-            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, "Unerwarteter Fehler", ex.Message);
+            ShowBanner(StatusKind.Error, PackIconKind.AlertCircle, L.T("Unexpected error"), ex.Message);
         }
         finally
         {
@@ -224,19 +226,19 @@ public partial class ExportWindow : ChromeWindow
         error = null;
         if (target.Length == 0)
         {
-            error = "Eine Zieldatei oder einen Zielordner angeben.";
+            error = L.T("Enter a target file or a target folder.");
         }
         else if (!Path.IsPathFullyQualified(target))
         {
-            error = "Das Ziel muss ein vollständiger Pfad sein, z. B. C:\\Export\\netbox.yaml.";
+            error = L.T("The target must be a complete path, e.g. C:\\Export\\netbox.yaml.");
         }
         else if (ToFolder && ExportFileWriter.FormatOfPath(target) is not null)
         {
-            error = "Für „Ordner, eine Datei je Typ“ einen Ordner ohne Dateiendung angeben.";
+            error = L.T("For “Folder, one file per type” enter a folder without a file extension.");
         }
         else if (!ToFolder && ExportFileWriter.FormatOfPath(target) != Format)
         {
-            error = $"Die Zieldatei muss auf {ExportFileWriter.Extension(Format)} enden.";
+            error = L.F($"The target file must end with {ExportFileWriter.Extension(Format)}.");
         }
 
         return error is null;
@@ -247,7 +249,7 @@ public partial class ExportWindow : ChromeWindow
         string current = TargetBox.Text.Trim();
         if (ToFolder)
         {
-            var dialog = new OpenFolderDialog { Title = "Zielordner auswählen" };
+            var dialog = new OpenFolderDialog { Title = L.T("Select target folder") };
             if (Path.IsPathFullyQualified(current) && Directory.Exists(Path.GetDirectoryName(current)))
             {
                 dialog.InitialDirectory = Path.GetDirectoryName(current);
@@ -263,7 +265,7 @@ public partial class ExportWindow : ChromeWindow
 
         var save = new SaveFileDialog
         {
-            Title = "Zieldatei auswählen",
+            Title = L.T("Select target file"),
             Filter = Format == ExportFormat.Json ? "JSON (*.json)|*.json" : "YAML (*.yaml;*.yml)|*.yaml;*.yml",
             DefaultExt = ExportFileWriter.Extension(Format),
             FileName = Path.GetFileName(current),
@@ -291,7 +293,7 @@ public partial class ExportWindow : ChromeWindow
             return;
         }
 
-        HintAssist.SetHint(TargetBox, ToFolder ? "Zielordner" : "Zieldatei");
+        HintAssist.SetHint(TargetBox, ToFolder ? L.T("Target folder") : L.T("Target file"));
         string current = TargetBox.Text.Trim();
         if (current.Length == 0)
         {
@@ -323,11 +325,11 @@ public partial class ExportWindow : ChromeWindow
         IEnumerable<TypeLeaf> leaves = catalog.Types.Select(t => new TypeLeaf(
             t.Name,
             t.Endpoint[(t.App.Length + 1)..],
-            t.InAppSelection ? t.Name : $"{t.Name} – nur einzeln wählbar",
-            t.InAppSelection ? t.Endpoint : $"{t.Endpoint} – nur einzeln wählbar",
+            t.InAppSelection ? t.Name : L.F($"{t.Name} – only selectable on its own"),
+            t.InAppSelection ? t.Endpoint : L.F($"{t.Endpoint} – only selectable on its own"),
             t.InAppSelection,
             t));
-        _tree = TypeNode.Build(leaves, _layout, l => l.Count == 1 ? "1 Endpunkt" : $"{l.Count} Endpunkte", checkedTypes, () => { });
+        _tree = TypeNode.Build(leaves, _layout, l => l.Count == 1 ? L.T("1 endpoint") : L.F($"{l.Count} endpoints"), checkedTypes, () => { });
         EndpointTree.ItemsSource = _tree;
     }
 
@@ -401,7 +403,7 @@ public partial class ExportWindow : ChromeWindow
             int added = document!.Dependencies.GetValueOrDefault(rows[i].Key);
             var type = new TextBlock
             {
-                Text = added > 0 ? $"{rows[i].Key} (davon {added:N0} Abhängigkeiten)" : rows[i].Key,
+                Text = added > 0 ? L.F($"{rows[i].Key} ({added:N0} of them dependencies)") : rows[i].Key,
                 Margin = new Thickness(0, 2, 12, 2),
             };
             var count = new TextBlock

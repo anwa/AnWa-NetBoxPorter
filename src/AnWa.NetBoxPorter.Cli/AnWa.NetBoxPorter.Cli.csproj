@@ -19,4 +19,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AnWa.NetBoxPorter.Tests" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AnWa.NetBoxPorter.Core.Localization" />
+  </ItemGroup>
 </Project>

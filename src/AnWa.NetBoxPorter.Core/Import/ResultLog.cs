@@ -107,7 +107,7 @@ public static class ResultLog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            throw new ExportFileException($"Das Protokoll {path} kann nicht geschrieben werden: {ex.Message}", ex);
+            throw new ExportFileException(L.F($"The log {path} cannot be written: {ex.Message}"), ex);
         }
     }
 

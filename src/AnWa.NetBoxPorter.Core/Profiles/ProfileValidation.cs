@@ -12,7 +12,7 @@ public static partial class ProfileValidation
         if (!NamePattern().IsMatch(value))
         {
             throw new ProfileException(
-                "Der Profilname muss 1 bis 64 Zeichen lang sein und darf nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich enthalten.");
+                L.T("The profile name must have 1 to 64 characters and may contain only letters, digits, dot, hyphen and underscore."));
         }
 
         return value;
@@ -27,12 +27,12 @@ public static partial class ProfileValidation
         string value = url?.Trim() ?? string.Empty;
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new ProfileException("Die URL muss eine vollständige http- oder https-Adresse sein, zum Beispiel https://netbox.example.com.");
+            throw new ProfileException(L.T("The URL must be a complete http or https address, for example https://netbox.example.com."));
         }
 
         if (uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.UserInfo.Length > 0)
         {
-            throw new ProfileException("Die URL darf weder Anmeldedaten noch Abfrageparameter oder einen Anker enthalten.");
+            throw new ProfileException(L.T("The URL must not contain credentials, query parameters or a fragment."));
         }
 
         string path = uri.AbsolutePath.TrimEnd('/');
@@ -55,7 +55,7 @@ public static partial class ProfileValidation
 
         if (seconds < 1 || seconds > ConnectionProfile.MaxTimeoutSeconds)
         {
-            throw new ProfileException($"Das Timeout muss zwischen 1 und {ConnectionProfile.MaxTimeoutSeconds} Sekunden liegen.");
+            throw new ProfileException(L.F($"The timeout must be between 1 and {ConnectionProfile.MaxTimeoutSeconds} seconds."));
         }
 
         return seconds;
@@ -72,7 +72,7 @@ public static partial class ProfileValidation
         string full = Path.GetFullPath(path.Trim());
         if (!File.Exists(full))
         {
-            throw new ProfileException($"Die CA-Zertifikatsdatei „{full}“ existiert nicht.");
+            throw new ProfileException(L.F($"The CA certificate file “{full}” does not exist."));
         }
 
         return full;
@@ -85,11 +85,11 @@ public static partial class ProfileValidation
         var warnings = new List<string>();
         if (profile.BaseUrl.Scheme == Uri.UriSchemeHttp)
         {
-            warnings.Add("Die Verbindung ist unverschlüsselt (http): Token und Daten werden im Klartext übertragen.");
+            warnings.Add(L.T("The connection is not encrypted (http): token and data are transferred in plain text."));
         }
         else if (profile.SkipCertificateValidation)
         {
-            warnings.Add("Das TLS-Zertifikat wird nicht geprüft. Nur für Testsysteme verwenden.");
+            warnings.Add(L.T("The TLS certificate is not verified. Use this for test systems only."));
         }
 
         return warnings;

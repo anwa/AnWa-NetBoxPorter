@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 using AnWa.NetBoxPorter.Core.Profiles;
@@ -39,9 +38,9 @@ public sealed class DataFolderTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Tokens are stored only on Windows.");
         string folder = _temp.File("new data folder");
 
-        (int addExit, string addOutput) = await RunAsync(folder, TestTokens.V2,
+        (int addExit, string addOutput) = await CliProcess.RunAsync(folder, TestTokens.V2,
             "profile", "add", "--name", "folder-test", "--url", "https://netbox.example.com", "--token-stdin");
-        (int listExit, string listOutput) = await RunAsync(folder, null, "profile", "list", "--json");
+        (int listExit, string listOutput) = await CliProcess.RunAsync(folder, null, "profile", "list", "--json");
 
         Assert.True(addExit == 0, addOutput);
         Assert.True(listExit == 0, listOutput);
@@ -66,44 +65,11 @@ public sealed class DataFolderTests : IDisposable
         string file = _temp.File("not-a-folder");
         await File.WriteAllTextAsync(file, "x", TestContext.Current.CancellationToken);
 
-        (int exit, string output) = await RunAsync(file, TestTokens.V2,
+        (int exit, string output) = await CliProcess.RunAsync(file, TestTokens.V2,
             "profile", "add", "--name", "folder-test", "--url", "https://netbox.example.com", "--token-stdin");
 
         Assert.Equal(2, exit);
         Assert.Contains("Einstellungsdatei", output, StringComparison.Ordinal);
         Assert.DoesNotContain(TestTokens.V2, output, StringComparison.Ordinal);
-    }
-
-    private static async Task<(int ExitCode, string Output)> RunAsync(string dataFolder, string? input, params string[] arguments)
-    {
-        CancellationToken cancellation = TestContext.Current.CancellationToken;
-        var start = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "netbox-porter.dll"));
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        start.Environment[AppPaths.OverrideVariable] = dataFolder;
-        using Process process = Process.Start(start)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation);
-        Task<string> error = process.StandardError.ReadToEndAsync(cancellation);
-        if (input is not null)
-        {
-            await process.StandardInput.WriteLineAsync(input.AsMemory(), cancellation);
-        }
-
-        process.StandardInput.Close();
-        await process.WaitForExitAsync(cancellation);
-        return (process.ExitCode, await output + await error);
     }
 }

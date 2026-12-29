@@ -35,7 +35,7 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
         }
 
         return new NetBoxStatus(
-            String(root, "netbox-version") ?? throw new NetBoxApiException(200, "Die Antwort von /api/status/ enthält keine NetBox-Version."),
+            String(root, "netbox-version") ?? throw new NetBoxApiException(200, L.T("The answer of /api/status/ contains no NetBox version.")),
             String(root, "netbox-full-version"),
             String(root, "python-version"),
             String(root, "django-version"),
@@ -68,7 +68,7 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
         JsonElement root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out JsonElement results) || results.ValueKind != JsonValueKind.Array)
         {
-            throw new NetBoxApiException(200, $"Die Antwort von /{pathAndQuery} ist keine Ergebnisliste.");
+            throw new NetBoxApiException(200, L.F($"The answer of /{pathAndQuery} is not a list of results."));
         }
 
         int count = root.TryGetProperty("count", out JsonElement c) && c.TryGetInt32(out int total) ? total : results.GetArrayLength();
@@ -112,7 +112,7 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
         }
         catch (JsonException)
         {
-            throw new NetBoxApiException(response.StatusCode, $"Die Antwort von /{path} ist kein JSON.");
+            throw new NetBoxApiException(response.StatusCode, L.F($"The answer of /{path} is not JSON."));
         }
     }
 
@@ -137,7 +137,7 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
         {
             _logger.LogDebug(ex, "Response of {Path} is not JSON", path);
             throw new NetBoxApiException(response.StatusCode,
-                $"Die Antwort von /{path} ist kein JSON. Ist die URL die Basisadresse einer NetBox-Instanz?");
+                L.F($"The answer of /{path} is not JSON. Is the URL the base address of a NetBox instance?"));
         }
     }
 
@@ -165,11 +165,11 @@ public sealed class NetBoxClient(INetBoxTransport transport, ILogger<NetBoxClien
 
         string reason = response.StatusCode switch
         {
-            401 => "Anmeldung abgelehnt (Token ungültig, abgelaufen oder deaktiviert)",
-            403 => "Zugriff verweigert (Token ungültig, abgelaufen, ohne Berechtigung oder für diese IP-Adresse nicht zugelassen)",
-            404 => "Nicht gefunden (stimmt die Basis-URL?)",
-            >= 500 => "Serverfehler in NetBox",
-            _ => "Anfrage fehlgeschlagen",
+            401 => L.T("Sign-in refused (token invalid, expired or disabled)"),
+            403 => L.T("Access denied (token invalid, expired, without permission or not allowed for this IP address)"),
+            404 => L.T("Not found (is the base URL correct?)"),
+            >= 500 => L.T("Server error in NetBox"),
+            _ => L.T("Request failed"),
         };
 
         string message = $"/{path}: HTTP {response.StatusCode} – {reason}" + (detail is null ? "." : $": {detail}");

@@ -13,8 +13,8 @@ internal static class SchemaCommands
     public static Command Create(CliHost host)
     {
         var profile = ProfileOption();
-        var output = new Option<FileInfo>("--out", "-o") { Description = "Zieldatei für das Schema (JSON)", Required = true };
-        var command = new Command("schema", "OpenAPI-Schema einer NetBox-Instanz in eine Datei speichern") { profile, output };
+        var output = new Option<FileInfo>("--out", "-o") { Description = L.T("Target file for the schema (JSON)"), Required = true };
+        var command = new Command("schema", L.T("Save the OpenAPI schema of a NetBox instance to a file")) { profile, output };
         command.SetAction((parse, cancellationToken) => CommandRunner.RunAsync(host, parse, async () =>
         {
             ConnectionProfile connection = host.Store.Get(parse.GetValue(profile)!);
@@ -29,7 +29,7 @@ internal static class SchemaCommands
             }
             else
             {
-                host.Out.MarkupLineInterpolated($"Schema von [bold]{connection.Name}[/] gespeichert: {file.FullName} ({schema.Length / 1024} KiB)");
+                host.Out.MarkupLineInterpolated(L.I($"Schema of [bold]{connection.Name}[/] saved: {file.FullName} ({schema.Length / 1024} KiB)"));
             }
 
             return ExitCodes.Ok;
@@ -38,5 +38,5 @@ internal static class SchemaCommands
     }
 
     /// <summary>The <c>--profile</c> option of commands that talk to one NetBox instance.</summary>
-    public static Option<string> ProfileOption() => new("--profile", "-p") { Description = "Name des Verbindungsprofils", Required = true };
+    public static Option<string> ProfileOption() => new("--profile", "-p") { Description = L.T("Name of the connection profile"), Required = true };
 }

@@ -19,6 +19,7 @@
   <ItemGroup>
     <!-- WPF projects do not import System.IO implicitly. -->
     <Using Include="System.IO" />
+    <Using Include="AnWa.NetBoxPorter.Core.Localization" />
   </ItemGroup>
 
   <ItemGroup>

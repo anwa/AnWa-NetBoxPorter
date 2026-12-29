@@ -1,6 +1,7 @@
 <aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Windows.ExportWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
                  xmlns:local="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
@@ -14,11 +15,11 @@
         <Border DockPanel.Dock="Bottom" Style="{StaticResource AnWaSoft.DialogButtonBar}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="CancelButton" Content="Abbrechen" Click="OnCancelClick"
+                    <Button x:Name="CancelButton" Content="{w:Text 'Cancel'}" Click="OnCancelClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" Visibility="Collapsed" />
-                    <Button Content="Schließen" Click="OnCloseClick"
+                    <Button Content="{w:Text 'Close'}" Click="OnCloseClick"
                             Style="{StaticResource MaterialDesignOutlinedButton}" MinWidth="96" Margin="0,0,8,0" />
-                    <Button x:Name="ExportButton" Content="Exportieren" Click="OnExportClick" MinWidth="120" IsDefault="True" />
+                    <Button x:Name="ExportButton" Content="{w:Text 'Export'}" Click="OnExportClick" MinWidth="120" IsDefault="True" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ProgressBar x:Name="Progress" Width="160" Margin="0,0,12,0" Visibility="Collapsed" VerticalAlignment="Center" />
@@ -40,22 +41,22 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton x:Name="MenuLayoutRadio" Content="NetBox-Menü" GroupName="Layout" Margin="0,0,12,0" Checked="OnLayoutChanged"
-                                             ToolTip="Objekttypen wie im Menü der NetBox-Oberfläche anzeigen" />
+                                <RadioButton x:Name="MenuLayoutRadio" Content="{w:Text 'NetBox menu'}" GroupName="Layout" Margin="0,0,12,0" Checked="OnLayoutChanged"
+                                             ToolTip="{w:Text 'Show the object types like the menu of the NetBox web interface'}" />
                                 <RadioButton x:Name="ApiLayoutRadio" Content="API" GroupName="Layout" Checked="OnLayoutChanged"
-                                             ToolTip="Objekttypen nach Apps und Endpunkten der REST-API anzeigen" />
+                                             ToolTip="{w:Text 'Show the object types by apps and endpoints of the REST API'}" />
                             </StackPanel>
-                            <TextBlock Text="Endpunkte" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
+                            <TextBlock Text="{w:Text 'Endpoints'}" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
                         </DockPanel>
                         <TextBlock x:Name="CatalogInfo" DockPanel.Dock="Top" Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,8" />
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
-                            <Button x:Name="ReloadButton" Content="Schema neu laden" Click="OnReloadClick"
+                            <Button x:Name="ReloadButton" Content="{w:Text 'Reload schema'}" Click="OnReloadClick"
                                     Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0" />
-                            <Button x:Name="ClearButton" Content="Auswahl leeren" Click="OnClearClick"
+                            <Button x:Name="ClearButton" Content="{w:Text 'Clear selection'}" Click="OnClearClick"
                                     Style="{StaticResource MaterialDesignOutlinedButton}" />
                         </StackPanel>
                         <Grid>
-                            <TreeView x:Name="EndpointTree" AutomationProperties.Name="Endpunkte">
+                            <TreeView x:Name="EndpointTree" AutomationProperties.Name="{w:Text 'Endpoints'}">
                                 <TreeView.ItemContainerStyle>
                                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -91,34 +92,34 @@
                                      MinLines="3"
                                      MaxLines="8"
                                      VerticalScrollBarVisibility="Auto"
-                                     materialDesign:HintAssist.Hint="Ein Filter je Zeile"
+                                     materialDesign:HintAssist.Hint="{w:Text 'One filter per line'}"
                                      Style="{StaticResource MaterialDesignOutlinedTextBox}"
                                      FontFamily="Consolas"
                                      Margin="0,8,0,4"
                                      AutomationProperties.Name="Filter" />
                             <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,24"
-                                       Text="name=wert gilt für alle ausgewählten Endpunkte, die den Filter kennen; endpunkt:name=wert nur für einen. Beispiele: site=hq, tag=core, dcim.devices:status=active" />
+                                       Text="{w:Text 'name=value applies to all selected endpoints that know the filter; endpoint:name=value to one only. Examples: site=hq, tag=core, dcim.devices:status=active'}" />
 
-                            <CheckBox x:Name="DependenciesBox" Content="Abhängigkeiten mitexportieren (alle Objekte, auf die die Auswahl verweist)"
+                            <CheckBox x:Name="DependenciesBox" Content="{w:Text 'Export dependencies too (all objects that the selection refers to)'}"
                                       Margin="0,0,0,24" />
 
-                            <TextBlock Text="Format und Ziel" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
+                            <TextBlock Text="{w:Text 'Format and target'}" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                                 <RadioButton x:Name="YamlRadio" Content="YAML" IsChecked="True" GroupName="Format" Margin="0,0,16,0" Checked="OnFormatChanged" />
                                 <RadioButton x:Name="JsonRadio" Content="JSON" GroupName="Format" Margin="0,0,32,0" Checked="OnFormatChanged" />
-                                <RadioButton x:Name="FileRadio" Content="Eine Datei" IsChecked="True" GroupName="Target" Margin="0,0,16,0" Checked="OnTargetKindChanged" />
-                                <RadioButton x:Name="FolderRadio" Content="Ordner, eine Datei je Typ" GroupName="Target" Checked="OnTargetKindChanged" />
+                                <RadioButton x:Name="FileRadio" Content="{w:Text 'One file'}" IsChecked="True" GroupName="Target" Margin="0,0,16,0" Checked="OnTargetKindChanged" />
+                                <RadioButton x:Name="FolderRadio" Content="{w:Text 'Folder, one file per type'}" GroupName="Target" Checked="OnTargetKindChanged" />
                             </StackPanel>
                             <DockPanel Margin="0,0,0,12">
                                 <Button DockPanel.Dock="Right"
                                         Style="{StaticResource MaterialDesignIconButton}"
                                         Click="OnBrowseClick"
-                                        ToolTip="Ziel auswählen"
-                                        AutomationProperties.Name="Ziel auswählen">
+                                        ToolTip="{w:Text 'Select target'}"
+                                        AutomationProperties.Name="{w:Text 'Select target'}">
                                     <materialDesign:PackIcon Kind="FolderOpen" Width="22" Height="22" />
                                 </Button>
                                 <TextBox x:Name="TargetBox"
-                                         materialDesign:HintAssist.Hint="Zieldatei"
+                                         materialDesign:HintAssist.Hint="{w:Text 'Target file'}"
                                          Style="{StaticResource MaterialDesignFloatingHintTextBox}" />
                             </DockPanel>
 
@@ -145,7 +146,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock x:Name="SummaryLabel" Text="Exportierte Objekte" Style="{StaticResource AnWaSoft.Text.SectionLabel}"
+                            <TextBlock x:Name="SummaryLabel" Text="{w:Text 'Exported objects'}" Style="{StaticResource AnWaSoft.Text.SectionLabel}"
                                        Margin="0,12,0,0" Visibility="Collapsed" />
                             <Grid x:Name="SummaryGrid" Margin="0,4,0,0" />
                         </StackPanel>

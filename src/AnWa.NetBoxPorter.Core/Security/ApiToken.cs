@@ -45,7 +45,7 @@ public sealed partial class ApiToken
         string token = value?.Trim() ?? string.Empty;
         if (token.Length == 0)
         {
-            throw new FormatException("Der API-Token ist leer.");
+            throw new FormatException(L.T("The API token is empty."));
         }
 
         if (token.StartsWith(V2Prefix, StringComparison.Ordinal))
@@ -53,7 +53,7 @@ public sealed partial class ApiToken
             if (!V2Pattern().IsMatch(token))
             {
                 throw new FormatException(
-                    "Der Token beginnt mit „nbt_“, hat aber nicht das v2-Format „nbt_<Schlüssel>.<Geheimnis>“.");
+                    L.T("The token starts with “nbt_” but does not have the v2 format “nbt_<key>.<secret>”."));
             }
 
             return new ApiToken(token, TokenScheme.V2);
@@ -62,7 +62,7 @@ public sealed partial class ApiToken
         if (!LegacyPattern().IsMatch(token))
         {
             throw new FormatException(
-                "Der Token hat weder das alte Format (mindestens 40 Buchstaben und Ziffern) noch das v2-Format („nbt_…“).");
+                L.T("The token has neither the legacy format (at least 40 letters and digits) nor the v2 format (“nbt_…”)."));
         }
 
         return new ApiToken(token, TokenScheme.Legacy);

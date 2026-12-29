@@ -33,12 +33,12 @@ public sealed class SchemaCache(string directory)
         NetBoxStatus status = await client.GetStatusAsync(cancellationToken).ConfigureAwait(false);
         if (status.Version is not { } version)
         {
-            throw new NetBoxUnsupportedException($"Die NetBox-Version „{status.NetBoxVersion}“ kann nicht gelesen werden.");
+            throw new NetBoxUnsupportedException(L.F($"The NetBox version “{status.NetBoxVersion}” cannot be read."));
         }
 
         if (!version.IsSupported)
         {
-            throw new NetBoxUnsupportedException($"NetBox {version} wird nicht unterstützt; mindestens {NetBoxVersion.MinimumSupported} ist nötig.");
+            throw new NetBoxUnsupportedException(L.F($"NetBox {version} is not supported; at least {NetBoxVersion.MinimumSupported} is required."));
         }
 
         return await GetAsync(client, status, refresh, cancellationToken).ConfigureAwait(false);
