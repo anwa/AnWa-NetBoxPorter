@@ -1,6 +1,6 @@
 # Import
 
-This document describes how NetBoxPorter plans an import and how it applies the plan (`--apply`, "Übernehmen").
+This document describes how NetBoxPorter plans an import and how it applies the plan (`--apply`, "Apply").
 
 ## Input
 
@@ -20,11 +20,11 @@ A key that matches one target object identifies it. A key that matches several o
 
 | Action | When |
 |---|---|
-| Create (`Neu`) | The object is not in the target (`upsert`, `create-only`). |
-| Update (`Ändern`) | The object exists and at least one field differs (`upsert`, `update-only`). |
-| Unchanged (`Unverändert`) | The object exists and no field differs. |
-| Skip (`Übersprungen`) | The object exists with `create-only`, or is missing with `update-only`. |
-| Error (`Fehler`) | The object cannot be imported; the plan names the reason. |
+| Create (`New`) | The object is not in the target (`upsert`, `create-only`). |
+| Update (`Update`) | The object exists and at least one field differs (`upsert`, `update-only`). |
+| Unchanged (`Unchanged`) | The object exists and no field differs. |
+| Skip (`Skipped`) | The object exists with `create-only`, or is missing with `update-only`. |
+| Error (`Error`) | The object cannot be imported; the plan names the reason. |
 
 Fields are compared after removing the source-specific parts of references (`$id`, `$display`), so a reference is equal when its target has the same key. Lists are compared without order, because NetBox returns sets of references, tags and object types in an order of its own. Numbers are compared by value (`1.0` equals `1`). Custom fields are compared one by one, and only those in the import; custom fields that exist only in the target are left alone. Fields that the target does not know are reported once and ignored.
 
@@ -67,18 +67,18 @@ Before such a component of a device or module that this import created is create
 
 ### Selection
 
-In the import window, the object types of the loaded files are checked first: only checked types are planned, and a reference to an object of an unchecked type is resolved in the target only. Then every object that the plan creates or updates can be selected or deselected; all of them are selected at first. Objects that are not selected are not written and are reported as skipped with "Nicht ausgewählt". An object refers to new objects of the import by their ID in the target, which only exists once they are created, so the selection keeps them together: selecting an object also selects the new objects it refers to (also in fields of the second step), and deselecting a new object also deselects every object that refers to it. Objects that already exist in the target are referred to by their existing ID and are not affected. The command line always writes all objects of the plan.
+In the import window, the object types of the loaded files are checked first: only checked types are planned, and a reference to an object of an unchecked type is resolved in the target only. Then every object that the plan creates or updates can be selected or deselected; all of them are selected at first. Objects that are not selected are not written and are reported as skipped with "Not selected". An object refers to new objects of the import by their ID in the target, which only exists once they are created, so the selection keeps them together: selecting an object also selects the new objects it refers to (also in fields of the second step), and deselecting a new object also deselects every object that refers to it. Objects that already exist in the target are referred to by their existing ID and are not affected. The command line always writes all objects of the plan.
 
 ### Errors
 
-- When NetBox rejects a request (validation error, missing permission), the object fails with NetBox's message. Objects that refer to it and are not yet written fail with "Hängt von … ab"; the import continues with all other objects. A deferred field that cannot be set marks the object as failed although it exists.
+- When NetBox rejects a request (validation error, missing permission), the object fails with NetBox's message. Objects that refer to it and are not yet written fail with "Depends on …"; the import continues with all other objects. A deferred field that cannot be set marks the object as failed although it exists.
 - A lost connection or a rejected token (HTTP 401) stops the import. Whether the object of the interrupted request was written is unknown; all later objects are reported as not run.
 - Cancelling (Ctrl+C, "Abbrechen") stops before the next request.
 - A failed import can be repeated with the same files: objects already written are now found and unchanged.
 
 ## Result log
 
-`--log <file>` and "Protokoll speichern …" write the result of an import as a JSON document:
+`--log <file>` and "Save log …" write the result of an import as a JSON document:
 
 ```json
 {

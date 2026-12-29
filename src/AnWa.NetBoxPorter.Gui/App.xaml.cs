@@ -3,6 +3,7 @@ using System.Windows;
 using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
 using AnWa.NetBoxPorter.Core.Schema;
+using AnWa.NetBoxPorter.Gui.Help;
 using AnWa.NetBoxPorter.Gui.Windows;
 
 using AnWaSoft.Design.Wpf.Theming;
@@ -20,6 +21,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        HelpContext.Register();
         ProfileStore store = ProfileStore.CreateDefault();
         L.SetLanguage(store.LoadLanguage());
 

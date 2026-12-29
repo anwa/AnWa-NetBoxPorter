@@ -6,7 +6,15 @@ All notable changes to AnWa NetBoxPorter are documented here. The format follows
 
 ### Added
 
+- The user interface and the output of the command line are available in German and English. German stays the default; the language button in the title bar or `netbox-porter language en` saves the choice for both programs, and `--language` sets it for one call.
+- The manual exists in German and English, with pictures, in `docs/manual`. The application shows the same text in the language of the user interface.
+- F1 opens the manual in every window, also in dialogs, at the topic of the focused field. The export, import, profile and about windows have a help button in the title bar.
 - The environment variable `ANWA_NETBOXPORTER_DATA` replaces the data folders for settings and schema cache with one folder, for the Windows application and the command line. Tokens stay encrypted there as well.
+
+### Changed
+
+- The manual window has one list of chapters and sections, finds topics that contain all entered words, marks them in the text and stays usable while a dialog is open.
+- The columns of the import plan leave more room for the details.
 
 ### Fixed
 

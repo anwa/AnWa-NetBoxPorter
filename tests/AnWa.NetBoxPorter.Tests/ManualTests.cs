@@ -1,122 +1,71 @@
-using AnWa.NetBoxPorter.Core.Manual;
+using System.Text.RegularExpressions;
+
+using AnWa.NetBoxPorter.Core.Help;
+using AnWa.NetBoxPorter.Core.Localization;
+using AnWa.NetBoxPorter.Tests.Support;
 
 namespace AnWa.NetBoxPorter.Tests;
 
-public sealed class ManualTests
+/// <summary>Checks the files of the manual, docs/manual/manual.de.md and manual.en.md.</summary>
+public partial class ManualTests
 {
-    [Fact]
-    public void ParsesTheBlocksTheManualUses()
+    private static readonly string s_folder = Path.Combine(Repository.Root(), "docs", "manual");
+
+    [Theory]
+    [InlineData(L.German)]
+    [InlineData(L.English)]
+    public void LinksAndPicturesExist(string language)
     {
-        IReadOnlyList<Block> blocks = Markdown.Parse("""
-            # Titel
+        string text = Read(language);
+        string[] anchors = [.. Headings().Matches(text).Select(m => HelpBook.Anchor(m.Groups[1].Value))];
+        Assert.All(Anchors().Matches(text), m => Assert.Contains(m.Groups[1].Value, anchors));
 
-            Ein Absatz
-            über zwei Zeilen mit **fett**, `code` und [Link](02-b.md#teil).
-
-            - eins
-              weiter
-            - zwei
-
-            1. erst
-            2. dann
-
-            | A | B |
-            |---|---|
-            | x | `y` |
-
-            > Hinweis
-
-            ```text
-            netbox-porter --help
-              eingerückt
-            ```
-
-            ## Unterpunkt
-            """);
-
-        Assert.Collection(blocks,
-            b => Assert.Equal(new Heading(1, [new Inline(InlineKind.Text, "Titel")]).Level, Assert.IsType<Heading>(b).Level),
-            b =>
-            {
-                Paragraph p = Assert.IsType<Paragraph>(b);
-                Assert.Equal("Ein Absatz über zwei Zeilen mit fett, code und Link.", Markdown.PlainText(p.Text));
-                Assert.Contains(new Inline(InlineKind.Bold, "fett"), p.Text);
-                Assert.Contains(new Inline(InlineKind.Code, "code"), p.Text);
-                Assert.Contains(new Inline(InlineKind.Link, "Link", "02-b.md#teil"), p.Text);
-            },
-            b =>
-            {
-                ListBlock l = Assert.IsType<ListBlock>(b);
-                Assert.False(l.Ordered);
-                Assert.Equal(["eins weiter", "zwei"], l.Items.Select(Markdown.PlainText));
-            },
-            b => Assert.True(Assert.IsType<ListBlock>(b).Ordered),
-            b =>
-            {
-                Table t = Assert.IsType<Table>(b);
-                Assert.Equal(["A", "B"], t.Header.Select(Markdown.PlainText));
-                Assert.Equal(InlineKind.Code, Assert.Single(t.Rows)[1][0].Kind);
-            },
-            b => Assert.Equal("Hinweis", Markdown.PlainText(Assert.IsType<Note>(b).Text)),
-            b => Assert.Equal("netbox-porter --help\n  eingerückt", Assert.IsType<CodeBlock>(b).Text),
-            b => Assert.Equal(2, Assert.IsType<Heading>(b).Level));
+        string[] pictures = [.. Pictures().Matches(text).Select(m => m.Groups[1].Value)];
+        Assert.NotEmpty(pictures);
+        Assert.All(pictures, p => Assert.EndsWith($".{language}.png", p, StringComparison.Ordinal));
+        Assert.Equal(pictures.Order(), Directory.EnumerateFiles(Path.Combine(s_folder, "images"), $"*.{language}.png").Select(f => $"images/{Path.GetFileName(f)}").Order());
     }
 
     [Fact]
-    public void UnclosedMarksStayText()
+    public void BothLanguagesHaveTheSameParts()
     {
-        Assert.Equal([new Inline(InlineKind.Text, "a ** b ` c [d]")], Markdown.Inlines("a ** b ` c [d]"));
+        Assert.Equal(Outline(L.German), Outline(L.English));
+
+        static string[] Outline(string language) => [.. Parts().Matches(Read(language)).Select(m => m.Value.Replace($".{language}.", ".", StringComparison.Ordinal))];
     }
 
-    [Fact]
-    public void TheBookOrdersPagesFindsLinksAndSearches()
+    /// <summary>Only names of the application are bold, and they are its labels in the language of the manual.</summary>
+    [Theory]
+    [InlineData(L.German)]
+    [InlineData(L.English)]
+    public void BoldNamesExistInTheApplication(string language)
     {
-        var book = new ManualBook([("02-b.md", "# Zweite\n\nImport mit **Plan**."), ("01-a.md", "# Erste\n\nText")]);
+        HashSet<string> labels = [.. language == L.German ? L.GermanTexts.Values : L.GermanTexts.Keys];
+        labels.UnionWith(SourceTexts.Files().Where(f => Path.GetExtension(f) == ".xaml")
+            .SelectMany(f => SameInBothLanguages().Matches(File.ReadAllText(f))).Select(m => m.Groups[1].Value));
 
-        Assert.Equal(["Erste", "Zweite"], book.Pages.Select(p => p.Title));
-        Assert.Equal("Zweite", book.Find("./02-B.md#plan")?.Title);
-        Assert.Null(book.Find("03-c.md"));
-        ManualHit hit = Assert.Single(book.Search("plan"));
-        Assert.Equal("Import mit Plan.", hit.Snippet);
-        Assert.Empty(book.Search("  "));
+        string[] names = [.. Bold().Matches(Read(language)).Select(m => m.Groups[1].Value)];
+        Assert.True(names.Length > 40);
+        Assert.All(names, name => Assert.Contains(name, labels));
     }
 
-    [Fact]
-    public void EveryLinkOfTheManualPointsToAPage()
-    {
-        string folder = Path.Combine(RepositoryRoot(), "src", "AnWa.NetBoxPorter.Gui", "Manual");
-        var book = new ManualBook(Directory.GetFiles(folder, "*.md").Select(f => (Path.GetFileName(f), File.ReadAllText(f))));
+    private static string Read(string language) => File.ReadAllText(Path.Combine(s_folder, $"manual.{language}.md")).ReplaceLineEndings("\n");
 
-        Assert.True(book.Pages.Count >= 6);
-        Assert.Equal("Überblick", book.Pages[0].Title);
-        foreach (ManualPage page in book.Pages)
-        {
-            Assert.IsType<Heading>(page.Blocks[0]);
-            foreach (Inline link in Links(page.Blocks).Where(l => !l.Target!.StartsWith("http", StringComparison.Ordinal)))
-            {
-                Assert.True(book.Find(link.Target!) is not null, $"{page.Name}: {link.Target}");
-            }
-        }
-    }
+    [GeneratedRegex("^#+ (.+)$", RegexOptions.Multiline)]
+    private static partial Regex Headings();
 
-    private static IEnumerable<Inline> Links(IEnumerable<Block> blocks) => blocks.SelectMany(b => b switch
-    {
-        Paragraph p => p.Text,
-        Note n => n.Text,
-        Heading h => h.Text,
-        ListBlock l => l.Items.SelectMany(i => i),
-        Table t => t.Rows.Prepend(t.Header).SelectMany(r => r.SelectMany(c => c)),
-        _ => [],
-    }).Where(i => i.Kind == InlineKind.Link);
+    [GeneratedRegex(@"\]\(#([^)]+)\)")]
+    private static partial Regex Anchors();
 
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AnWa.NetBoxPorter.slnx")))
-        {
-            directory = directory.Parent;
-        }
+    [GeneratedRegex(@"!\[[^\]]*\]\(([^)]+)\)")]
+    private static partial Regex Pictures();
 
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-    }
+    [GeneratedRegex(@"^(#+(?= )|\||> |\d+\. | *- )|images/[\w.-]+\.png", RegexOptions.Multiline)]
+    private static partial Regex Parts();
+
+    [GeneratedRegex(@"\*\*([^*]+)\*\*")]
+    private static partial Regex Bold();
+
+    [GeneratedRegex("(?:Content|Text|Header|Hint)=\"([^\"{]+)\"")]
+    private static partial Regex SameInBothLanguages();
 }

@@ -4,7 +4,7 @@
 
 AnWa NetBoxPorter überträgt Daten zwischen NetBox-Instanzen. Es liest Objekte über die REST-API von NetBox, schreibt sie in JSON- oder YAML-Dateien und importiert diese Dateien in eine andere NetBox. Verweise zwischen Objekten stehen als natürliche Schlüssel in der Datei (zum Beispiel ein Standort mit seinem Slug) statt als numerische IDs, weil sich IDs zwischen Instanzen unterscheiden.
 
-Es gibt eine Kommandozeile (`netbox-porter`) und eine Windows-Anwendung (`NetBoxPorter`). Die Oberfläche ist deutsch.
+Es gibt eine Kommandozeile (`netbox-porter`) und eine Windows-Anwendung (`NetBoxPorter`). Die Oberfläche gibt es auf Deutsch (Standard) und Englisch. Das [Handbuch](docs/manual/manual.de.md) ist auch in der Anwendung enthalten.
 
 ## Funktionen
 
@@ -121,9 +121,13 @@ $env:NETBOX_TOKEN | netbox-porter profile add --name lab --url https://netbox.la
 | `endpoints --profile <name> [--app <app>] [--refresh-schema]` | Listet die exportierbaren Endpunkte |
 | `export --profile <name> --select <auswahl> [--filter <f>] [--with-dependencies] [--format json\|yaml] --out <ziel> [--page-size <n>] [--refresh-schema]` | Exportiert Objekte in eine Datei oder einen Ordner |
 | `import --profile <ziel> --in <datei oder ordner> [--mode create-only\|upsert\|update-only] [--details] [--apply [--yes] [--skip-errors] [--batch-size <n>] [--log <datei>]] [--refresh-schema]` | Plant den Import in das Ziel; mit `--apply` wird er ausgeführt |
+| `language [de\|en]` | Zeigt oder speichert die Sprache der Kommandozeile und der Windows-Anwendung |
+
+Die Ausgabe ist standardmäßig deutsch. `language en` stellt Kommandozeile und Windows-Anwendung auf Englisch um; JSON-Eigenschaften, Exitcodes und die Namen von Befehlen und Optionen sind in beiden Sprachen gleich.
 
 Globale Optionen:
 
+- `--language de|en` setzt die Sprache nur für diesen Aufruf.
 - `--json` schreibt das Ergebnis als JSON auf die Standardausgabe (Fehler als `{"error": …, "exitCode": …}`).
 - `--verbose` / `-v` protokolliert die HTTP-Anfragen (Methode, Pfad, Status, Dauer; nie Header) auf die Fehlerausgabe.
 - `--help` und `--version`.
@@ -175,7 +179,7 @@ Der natürliche Schlüssel bestimmt das Ziel in jeder Instanz: `slug` für einen
 
 `NetBoxPorter.exe` zeigt links die Profile und rechts den Verbindungstest. „Neu“, „Bearbeiten“ und „Entfernen“ verwalten Profile; beim Bearbeiten behält ein leeres Tokenfeld den gespeicherten Token. „Verbindung testen“ führt denselben Test aus wie `profile test` und lässt sich abbrechen.
 
-Die Titelleiste hat drei Schaltflächen: das Design (wie Windows, hell oder dunkel; in der Einstellungsdatei gespeichert), das Handbuch (auch F1) mit Seitenliste und Suche und das Info-Fenster mit Version, Pfaden und Lizenz.
+Die Titelleiste hat vier Schaltflächen: das Design (wie Windows, hell oder dunkel), die Sprache (Deutsch oder Englisch), das [Handbuch](docs/manual/manual.de.md) und das Info-Fenster mit Version, Pfaden und Lizenz. Design und Sprache werden in der Einstellungsdatei gespeichert; zum Umschalten der Sprache müssen Export- und Importfenster geschlossen sein. F1 öffnet das Handbuch in jedem Fenster, auch in Dialogen, beim Thema des Felds mit dem Eingabefokus; das Handbuch hat eine Themenliste, eine Volltextsuche (Strg+F) und einen Weg zurück nach einem Link.
 
 „Importieren …“ öffnet das Importfenster mit dem gewählten Profil als Ziel. „Exportdatei laden“ oben liest eine Exportdatei oder einen Ordner; die Wahl mit „Datei …“ oder „Ordner …“ lädt sofort, „Laden“ lädt einen eingetippten Pfad. Links stehen die Objekttypen der geladenen Dateien mit der Zahl ihrer Objekte (nach NetBox-Menü oder API-App, siehe unten); nur die angehakten Typen werden geplant. Rechts stehen der Modus und der Plan als Tabelle mit Schritt, Aktion, Typ, Objekt und Details (geänderte Felder, Felder des zweiten Schritts, Fehlermeldungen), gefiltert auf neue, geänderte und fehlerhafte Objekte, nur Fehler oder alle Objekte. „Übernehmen“ führt den Plan nach einer Rückfrage aus und zeigt danach das Ergebnis je Objekt in derselben Tabelle; enthält der Plan Fehler, geht das nur, wenn „Bei Fehlern im Plan die fehlerfreien Objekte trotzdem übernehmen“ angehakt ist. Jedes Objekt, das angelegt oder geändert würde, hat ein Kontrollkästchen; „Alle übernehmen“ und „Keine übernehmen“ über der Tabelle wählen alle oder keine, und nur die gewählten Objekte werden geschrieben. Ein neues Objekt zu wählen wählt auch die neuen Objekte, auf die es verweist; ein neues Objekt abzuwählen wählt auch die Objekte ab, die darauf verweisen, weil sie ohne es nicht geschrieben werden können. Nach einer Änderung der Datei, der angehakten Objekttypen oder des Modus ist ein neuer Plan nötig, der wieder alle Objekte wählt. Nach einem Import schreibt „Protokoll speichern …“ das Ergebnisprotokoll.
 

@@ -2,16 +2,18 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 xmlns:help="clr-namespace:AnWa.NetBoxPorter.Gui.Help"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
                  Style="{StaticResource AppWindow}"
+                 help:HelpContext.Topic="verbindungsprofile"
                  Title="AnWa NetBoxPorter"
                  Width="1100"
                  Height="680"
                  MinWidth="820"
                  MinHeight="480"
                  WindowStartupLocation="CenterScreen">
-    <!-- Theme, manual and about in the title bar -->
+    <!-- Theme, language, manual and about in the title bar -->
     <aw:ChromeWindow.TitleBarContent>
         <StackPanel Orientation="Horizontal">
             <Button x:Name="ThemeButton"
@@ -28,10 +30,11 @@
                 <materialDesign:PackIcon Kind="Translate" Width="22" Height="22" />
             </Button>
             <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
+                    Focusable="False"
                     Click="OnManualClick"
                     ToolTip="{w:Text 'Manual (F1)'}"
                     AutomationProperties.Name="{w:Text 'Manual'}">
-                <materialDesign:PackIcon Kind="BookOpenVariant" Width="22" Height="22" />
+                <materialDesign:PackIcon Kind="HelpCircleOutline" Width="22" Height="22" />
             </Button>
             <Button Style="{StaticResource AnWaSoft.TitleBarButton}"
                     Click="OnAboutClick"
@@ -85,7 +88,7 @@
             </materialDesign:Card>
 
             <!-- Details and connection test -->
-            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch" help:HelpContext.Topic="verbindung-testen">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{w:Text 'Connection test'}" Style="{StaticResource AnWaSoft.Text.CardTitle}" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,12">

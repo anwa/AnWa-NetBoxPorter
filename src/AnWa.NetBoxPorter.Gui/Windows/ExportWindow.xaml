@@ -2,10 +2,11 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 xmlns:help="clr-namespace:AnWa.NetBoxPorter.Gui.Help"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:aw="https://anwa-soft.de/design/wpf"
-                 xmlns:local="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
                  Style="{StaticResource AppWindow}"
+                 help:HelpContext.Topic="exportieren"
                  WindowStartupLocation="CenterOwner"
                  Width="1000"
                  Height="680"
@@ -37,7 +38,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Endpoints -->
-                <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch">
+                <materialDesign:Card Grid.Column="0" Style="{StaticResource AnWaSoft.Card}" VerticalAlignment="Stretch" help:HelpContext.Topic="objekttypen-wählen">
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -63,7 +64,7 @@
                                     </Style>
                                 </TreeView.ItemContainerStyle>
                                 <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate DataType="{x:Type local:TypeNode}" ItemsSource="{Binding Children}">
+                                    <HierarchicalDataTemplate DataType="{x:Type w:TypeNode}" ItemsSource="{Binding Children}">
                                         <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False"
                                                   AutomationProperties.Name="{Binding Label}">
                                             <StackPanel Orientation="Horizontal">
@@ -87,6 +88,7 @@
 
                             <TextBlock Text="Filter" Style="{StaticResource AnWaSoft.Text.SectionLabel}" Margin="0,12,0,0" />
                             <TextBox x:Name="FilterBox"
+                                     help:HelpContext.Topic="filter"
                                      AcceptsReturn="True"
                                      TextWrapping="NoWrap"
                                      MinLines="3"
@@ -100,17 +102,17 @@
                             <TextBlock Style="{StaticResource AnWaSoft.Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,24"
                                        Text="{w:Text 'name=value applies to all selected endpoints that know the filter; endpoint:name=value to one only. Examples: site=hq, tag=core, dcim.devices:status=active'}" />
 
-                            <CheckBox x:Name="DependenciesBox" Content="{w:Text 'Export dependencies too (all objects that the selection refers to)'}"
+                            <CheckBox x:Name="DependenciesBox" help:HelpContext.Topic="abhängigkeiten" Content="{w:Text 'Export dependencies too (all objects that the selection refers to)'}"
                                       Margin="0,0,0,24" />
 
                             <TextBlock Text="{w:Text 'Format and target'}" Style="{StaticResource AnWaSoft.Text.SectionLabel}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,8" help:HelpContext.Topic="format-und-ziel">
                                 <RadioButton x:Name="YamlRadio" Content="YAML" IsChecked="True" GroupName="Format" Margin="0,0,16,0" Checked="OnFormatChanged" />
                                 <RadioButton x:Name="JsonRadio" Content="JSON" GroupName="Format" Margin="0,0,32,0" Checked="OnFormatChanged" />
                                 <RadioButton x:Name="FileRadio" Content="{w:Text 'One file'}" IsChecked="True" GroupName="Target" Margin="0,0,16,0" Checked="OnTargetKindChanged" />
                                 <RadioButton x:Name="FolderRadio" Content="{w:Text 'Folder, one file per type'}" GroupName="Target" Checked="OnTargetKindChanged" />
                             </StackPanel>
-                            <DockPanel Margin="0,0,0,12">
+                            <DockPanel Margin="0,0,0,12" help:HelpContext.Topic="format-und-ziel">
                                 <Button DockPanel.Dock="Right"
                                         Style="{StaticResource MaterialDesignIconButton}"
                                         Click="OnBrowseClick"

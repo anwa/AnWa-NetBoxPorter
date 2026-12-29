@@ -19,7 +19,7 @@ AnWa NetBoxPorter reads data from NetBox through the REST API, writes it to JSON
 
 - The work is split into milestones (one minor version each): 0.1 profiles and connection test, 0.2 schema, endpoints and single-endpoint export with the file format in `docs/file-format.md`, 0.3 natural keys, references and `--with-dependencies`, 0.4 import plan (graph, topological sort, cycles, diff), 0.5 `--apply` (create-only, upsert, update-only, two-step cycles, component matching), 0.6 bulk requests with fallback, result log, finished README. Each milestone delivers the CLI and the GUI for its feature.
 - Implement one milestone at a time on its `feature/` branch. Merge into `main` only when the user confirms the milestone is complete; that merge is tagged `vX.Y.0`.
-- Keep `README.md` and `CHANGELOG.md` current with every behavior change.
+- Keep `README.md`, `README.de.md`, both manuals and `CHANGELOG.md` current with every behavior change.
 
 ## Decisions
 
@@ -48,6 +48,13 @@ User decisions of 2026-12-16; change them only with the user.
 - The token format is detected from the value: `nbt_` prefix means v2 (`Authorization: Bearer`), otherwise legacy (`Authorization: Token`).
 - A token never appears in logs, export files, exception messages, `ToString()` or command output. `ApiToken` holds the plain text only in memory; `ConnectionProfile` holds only the encrypted value.
 - `Environment.GetFolderPath` ignores the `APPDATA` variable. In the Claude desktop app the agent's own shell sees an app-private copy of `%APPDATA%` and `%LOCALAPPDATA%`; only the user's terminal tabs see the real settings file with the user's profiles. Commands that need a real profile (manual CLI checks, integration tests, GUI checks) run in a terminal tab. Remove test profiles afterwards with `profile remove`.
+
+## Manual and Help
+
+- The manual and the help follow "Manual and Help" in `../AGENTS.md`. `HelpBook` (Core) reads `docs/manual/manual.de.md` and `manual.en.md`, which are embedded in Core.
+- `HelpContext.Topic` gives a window or a part of it its topic: always the anchor of the German heading. The English topic is the one at the same place, so both manuals keep the same headings in the same order. A window with a topic gets the help button by itself.
+- In the manual, only labels of the application are bold, exactly as they are written in the user interface of that language.
+- The pictures exist once per language (`<name>.de.png`, `<name>.en.png`). After a visible change of a window, take them again with `pwsh tools/New-ManualPictures.ps1`: it runs the built application with a data folder of its own against `tools/netbox-demo-server.py`, so it needs no real NetBox. Check the pictures afterwards.
 
 ## Version
 

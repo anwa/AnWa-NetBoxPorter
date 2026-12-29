@@ -27,11 +27,11 @@ public sealed partial class LocalizationTests : IDisposable
     public void TranslationsUseTheSamePlaceholders() => Assert.All(L.GermanTexts, text =>
         Assert.Equal(Placeholders().Matches(text.Key).Select(m => m.Value).Order(), Placeholders().Matches(text.Value).Select(m => m.Value).Order()));
 
-    /// <summary>A German text in the code would also appear in the English user interface.</summary>
+    /// <summary>A German text in the code would also appear in the English user interface. Topics of the manual have German names.</summary>
     [Fact]
     public void TheCodeContainsNoGermanTexts() => Assert.All(
-        SourceTexts.Files().Where(f => Path.GetFileName(f) is not ("NetBoxMenu.Entries.cs" or "L.cs" or "ManualWindow.xaml" or "ManualWindow.xaml.cs")),
-        f => Assert.DoesNotMatch("[äöüÄÖÜß„]", File.ReadAllText(f)));
+        SourceTexts.Files().Where(f => Path.GetFileName(f) is not ("NetBoxMenu.Entries.cs" or "L.cs")),
+        f => Assert.DoesNotMatch("[äöüÄÖÜß„]", Topics().Replace(File.ReadAllText(f), string.Empty)));
 
     [Fact]
     public void TheLanguageIsSavedAndDefaultsToGerman()
@@ -66,6 +66,9 @@ public sealed partial class LocalizationTests : IDisposable
         Assert.Contains("Sprache: en", (await CliProcess.RunAsync(folder, null, "--language=de", "language")).Output, StringComparison.Ordinal);
         Assert.Equal(2, (await CliProcess.RunAsync(folder, null, "profile", "list", "--language", "fr")).ExitCode);
     }
+
+    [GeneratedRegex("HelpContext\\.Topic=\"[^\"]+\"")]
+    private static partial Regex Topics();
 
     [GeneratedRegex(@"\{\d+[^}]*\}")]
     private static partial Regex Placeholders();

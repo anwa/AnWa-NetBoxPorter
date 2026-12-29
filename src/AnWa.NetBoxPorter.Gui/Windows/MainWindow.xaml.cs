@@ -7,6 +7,7 @@ using AnWa.NetBoxPorter.Core.Api;
 using AnWa.NetBoxPorter.Core.Profiles;
 using AnWa.NetBoxPorter.Core.Schema;
 using AnWa.NetBoxPorter.Core.Security;
+using AnWa.NetBoxPorter.Gui.Help;
 
 using AnWaSoft.Design.Wpf.Controls;
 using AnWaSoft.Design.Wpf.Status;
@@ -28,7 +29,6 @@ public partial class MainWindow : ChromeWindow
     private readonly ILogger<MainWindow> _logger;
     private readonly ThemeService _theme;
     private CancellationTokenSource? _testCancellation;
-    private ManualWindow? _manual;
     private string? _selectFirst;
 
     public MainWindow(ProfileStore store, ConnectionTester tester, INetBoxClientFactory clientFactory, SchemaCache schemaCache, ThemeService theme,
@@ -43,7 +43,6 @@ public partial class MainWindow : ChromeWindow
         InitializeComponent();
         Subtitle = AppVersion.Current;
         ShowTheme();
-        InputBindings.Add(new KeyBinding(new ActionCommand(OpenManual), Key.F1, ModifierKeys.None));
         Loaded += (_, _) => ReloadProfiles(_selectFirst);
         Closing += (_, _) => _testCancellation?.Cancel();
     }
@@ -328,6 +327,13 @@ public partial class MainWindow : ChromeWindow
     /// <summary>Switches between German and English and saves the choice for both programs.</summary>
     private void OnLanguageClick(object sender, RoutedEventArgs e)
     {
+        // A new language needs new windows; an open export or import would lose its state or be cancelled.
+        if (OwnedWindows.OfType<ExportWindow>().Any() || OwnedWindows.OfType<ImportWindow>().Any())
+        {
+            MessageDialog.Show(this, L.T("Close the export and import windows first; then the language can be switched."), L.T("Language"), StatusKind.Neutral);
+            return;
+        }
+
         string next = L.Language == L.German ? L.English : L.German;
         try
         {
@@ -362,21 +368,7 @@ public partial class MainWindow : ChromeWindow
         };
     }
 
-    private void OnManualClick(object sender, RoutedEventArgs e) => OpenManual();
-
-    /// <summary>Opens the manual, or brings the open one to the front.</summary>
-    private void OpenManual()
-    {
-        if (_manual is { IsLoaded: true })
-        {
-            _manual.Activate();
-            return;
-        }
-
-        _manual = new ManualWindow { Owner = this };
-        _manual.Closed += (_, _) => _manual = null;
-        _manual.Show();
-    }
+    private void OnManualClick(object sender, RoutedEventArgs e) => HelpContext.Open(this);
 
     private void OnAboutClick(object sender, RoutedEventArgs e) =>
         new AboutWindow(_store.SettingsFile, _schemaCache.Directory) { Owner = this }.ShowDialog();

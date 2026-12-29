@@ -1,0 +1,57 @@
+<aw:ChromeWindow x:Class="AnWa.NetBoxPorter.Gui.Help.HelpWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:w="clr-namespace:AnWa.NetBoxPorter.Gui.Windows"
+                 xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+                 xmlns:aw="https://anwa-soft.de/design/wpf"
+                 Style="{StaticResource AppWindow}"
+                 Title="{w:Text 'Manual'}"
+                 Width="1080"
+                 Height="760"
+                 MinWidth="680"
+                 MinHeight="420"
+                 WindowStartupLocation="CenterOwner">
+    <aw:ChromeWindow.TitleBarContent>
+        <Button x:Name="BackButton" Style="{StaticResource AnWaSoft.TitleBarButton}" Click="OnBackClick" IsEnabled="False" ToolTip="{w:Text 'Back (Alt+Left)'}" AutomationProperties.Name="{w:Text 'Back'}">
+            <materialDesign:PackIcon Kind="ArrowLeft" Width="22" Height="22" />
+        </Button>
+    </aw:ChromeWindow.TitleBarContent>
+    <Grid Background="{DynamicResource AnWaSoft.Brush.PanelBackground}">
+        <Grid Margin="24,20,24,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <materialDesign:Card Style="{StaticResource AnWaSoft.Card}">
+                <DockPanel>
+                    <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8" TextChanged="OnSearchChanged"
+                             materialDesign:HintAssist.Hint="{w:Text 'Search the manual'}" materialDesign:TextFieldAssist.HasClearButton="True"
+                             Style="{StaticResource MaterialDesignFloatingHintTextBox}" AutomationProperties.Name="{w:Text 'Search the manual'}" />
+                    <TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Text="{w:Text 'Nothing found.'}" Style="{StaticResource AnWaSoft.Text.Muted}" Visibility="Collapsed" />
+                    <ListBox x:Name="TopicList" SelectionChanged="OnTopicSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{w:Text 'Topics'}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource MaterialDesignListBoxItem}">
+                                <Setter Property="Padding" Value="8,6" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock x:Name="TopicText" Text="{Binding Title}" TextWrapping="Wrap" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Level}" Value="2">
+                                        <Setter TargetName="TopicText" Property="Margin" Value="16,0,0,0" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </materialDesign:Card>
+            <materialDesign:Card Grid.Column="2" Style="{StaticResource AnWaSoft.Card}">
+                <FlowDocumentScrollViewer x:Name="Page" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{w:Text 'Help text'}" />
+            </materialDesign:Card>
+        </Grid>
+    </Grid>
+</aw:ChromeWindow>
