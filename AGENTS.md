@@ -30,7 +30,7 @@ User decisions of 2026-12-16; change them only with the user.
 - No deletions in the target. A later `--prune` is only a possibility, limited to the exported selection, visible in the plan and executed only with `--apply`.
 - Tokens are stored only on Windows, encrypted with DPAPI (`CurrentUser`). Other platforms get no token storage (`UnsupportedSecretProtector`); Core itself stays platform-independent.
 - Integration tests run against the NetBox test instance on docker3 (`http://10.50.0.9:8011`) and only when `NETBOXPORTER_IT_PROFILE` names a profile the user created. The agent may create, change and delete test data there; it never sees the token. The home NetBox `10.10.1.30:8000` is read only on request.
-- The user interface (CLI and GUI) is German. Log output for developers, identifiers and all repository content are English.
+- The user interface and all output (CLI and GUI) are available in German and English, with German as the default (user decision, 2026-12-29, replacing German only). The choice is saved in the settings file and applies to both programs. Texts are written in English in the code and XAML; the German texts are in `src/AnWa.NetBoxPorter.Core/Localization/de.json` with the English text as key, and every new text gets its German entry in the same change. Log output for developers, identifiers, JSON property names and all repository content are English.
 
 ## Stack
 
