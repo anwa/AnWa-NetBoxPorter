@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using AnWa.NetBoxPorter.Core.Api;
+using AnWa.NetBoxPorter.Core.Profiles;
 
 namespace AnWa.NetBoxPorter.Core.Schema;
 
@@ -17,14 +18,10 @@ public sealed record SchemaLoadResult(SchemaCatalog Catalog, bool FromCache, str
 /// </summary>
 public sealed class SchemaCache(string directory)
 {
-    /// <summary><c>%LOCALAPPDATA%\AnWa\NetBoxPorter\schema-cache</c> on Windows, the platform equivalent elsewhere.</summary>
-    public static string DefaultDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AnWa", "NetBoxPorter", "schema-cache");
-
     public string Directory { get; } = directory;
 
-    /// <summary>Cache with the default directory.</summary>
-    public static SchemaCache CreateDefault() => new(DefaultDirectory);
+    /// <summary>Cache in <see cref="AppPaths.SchemaCacheDirectory"/>.</summary>
+    public static SchemaCache CreateDefault() => new(AppPaths.SchemaCacheDirectory);
 
     /// <summary>
     /// Reads the status of the instance, refuses unsupported versions and loads the catalog (see <see cref="GetAsync"/>).

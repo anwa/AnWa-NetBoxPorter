@@ -2,6 +2,16 @@
 
 All notable changes to AnWa NetBoxPorter are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The environment variable `ANWA_NETBOXPORTER_DATA` replaces the data folders for settings and schema cache with one folder, for the Windows application and the command line. Tokens stay encrypted there as well.
+
+### Fixed
+
+- A data folder that cannot be created is reported as an error message instead of an unexpected error.
+
 ## [0.9.2] - 2026-12-28
 
 ### Fixed

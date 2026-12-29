@@ -31,6 +31,8 @@ Wichtige Optionen von `import`: `--mode create-only|upsert|update-only`, `--deta
 
 `--json` gibt das Ergebnis als JSON aus, `-v` protokolliert die HTTP-Anfragen ohne Header.
 
+Mit der Umgebungsvariable `ANWA_NETBOXPORTER_DATA` arbeitet `netbox-porter` mit einem anderen [Datenordner](02-profile.md).
+
 ## Exitcodes
 
 | Code | Bedeutung |

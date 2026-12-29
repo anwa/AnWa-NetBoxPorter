@@ -227,15 +227,14 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
     private void WriteDocument(SettingsDocument document)
     {
         document.FormatVersion = CurrentFormatVersion;
-        string? directory = Path.GetDirectoryName(SettingsFile);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         string temporary = SettingsFile + ".tmp";
         try
         {
+            if (Path.GetDirectoryName(SettingsFile) is { Length: > 0 } directory)
+            {
+                Directory.CreateDirectory(directory);
+            }
+
             using (FileStream stream = File.Create(temporary))
             {
                 JsonSerializer.Serialize(stream, document, JsonOptions);
@@ -245,7 +244,11 @@ public sealed class ProfileStore(string settingsFile, ISecretProtector protector
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Delete(temporary);
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
+
             throw new ProfileException($"Die Einstellungsdatei „{SettingsFile}“ kann nicht geschrieben werden: {ex.Message}", ex);
         }
     }

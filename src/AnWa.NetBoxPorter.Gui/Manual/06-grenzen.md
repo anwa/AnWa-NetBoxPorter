@@ -17,4 +17,4 @@
 
 **Kann ich einen Import wiederholen?** Ja. Schon geschriebene Objekte werden gefunden und sind unverändert; nur Fehlendes oder Geändertes wird geschrieben.
 
-**Wo liegen Daten des Programms?** Die Profile in `%APPDATA%\AnWa\NetBoxPorter`, der Schema-Zwischenspeicher in `%LOCALAPPDATA%\AnWa\NetBoxPorter`. Beides bleibt bei Updates und bei der Deinstallation erhalten. Das Info-Fenster zeigt die genauen Pfade.
+**Wo liegen Daten des Programms?** Die Profile in `%APPDATA%\AnWa\NetBoxPorter`, der Schema-Zwischenspeicher in `%LOCALAPPDATA%\AnWa\NetBoxPorter`. Die Umgebungsvariable `ANWA_NETBOXPORTER_DATA` ersetzt beide Orte durch einen eigenen Ordner. Die Daten bleiben bei Updates und bei der Deinstallation erhalten. Das Info-Fenster zeigt die genauen Pfade.

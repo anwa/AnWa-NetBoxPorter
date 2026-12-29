@@ -80,6 +80,18 @@ Profiles are stored in `%APPDATA%\AnWa\NetBoxPorter\settings.json`. The token is
 
 Plain `http://` and disabled certificate checks are allowed, but every save and test shows a warning.
 
+### Other data folder
+
+The environment variable `ANWA_NETBOXPORTER_DATA` replaces both per-user folders with one folder of your choice, for the Windows application and the command line, for example for test runs that must not touch the real profiles. The folder then holds `settings.json` and `schema-cache`; it is created when something is saved. A relative path starts at the current folder, and an empty value means the default folders. Existing profiles are not copied.
+
+```powershell
+$env:ANWA_NETBOXPORTER_DATA = 'D:\Temp\netbox-porter-test'
+netbox-porter profile list
+& 'C:\Program Files\AnWa NetBoxPorter\NetBoxPorter.exe'
+```
+
+Tokens are encrypted with DPAPI in this folder too. The variable takes only the folder, never a token.
+
 ## Command line
 
 ```text

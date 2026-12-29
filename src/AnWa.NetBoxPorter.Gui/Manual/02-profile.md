@@ -23,6 +23,8 @@ Für einen Export reicht ein Token mit Leserechten. Ein Import braucht Schreibre
 
 Die Profile stehen in `%APPDATA%\AnWa\NetBoxPorter\settings.json`. Der Token ist mit Windows DPAPI für den angemeldeten Benutzer verschlüsselt: Nur dieser Benutzer auf diesem Rechner kann ihn entschlüsseln. Wer die Datei auf einen anderen Rechner kopiert, muss die Tokens dort neu eingeben.
 
+Die Umgebungsvariable `ANWA_NETBOXPORTER_DATA` ersetzt den Ordner für Einstellungen und Schema-Zwischenspeicher, zum Beispiel für Testläufe ohne die echten Profile. Sie gilt für Fenster und Kommandozeile. Tokens sind auch dort verschlüsselt.
+
 > Unverschlüsseltes `http://` und abgeschaltete Zertifikatsprüfung sind erlaubt, das Programm warnt aber bei jedem Speichern und Test davor.
 
 ## Verbindung testen
