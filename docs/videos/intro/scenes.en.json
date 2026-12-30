@@ -1,0 +1,207 @@
+{
+  "product": "AnWa NetBoxPorter",
+  "version": "0.10.0",
+  "maxSeconds": 300,
+  "voiceNote": "Computer-generated voice",
+  "languages": [
+    {
+      "id": "en",
+      "track": "English",
+      "iso": "eng",
+      "voice": "Gfpl8Yo74Is0W6cPUWWT",
+      "voiceName": "Max - eLearning, Documentary, Friendly"
+    }
+  ],
+  "scenes": [
+    {
+      "title": "From NetBox to NetBox",
+      "clip": "main",
+      "card": true,
+      "text": {
+        "en": "Do you want to take devices, sites or IP addresses from one NetBox to another? The IDs are different in every instance. AnWa NetBoxPorter takes care of that."
+      }
+    },
+    {
+      "title": "Names instead of numbers",
+      "clip": "yaml",
+      "text": {
+        "en": "The program writes the data to a file. References are stored there with a unique name, here for example the site Berlin. That way, the file fits any NetBox."
+      }
+    },
+    {
+      "title": "Connection profiles",
+      "clip": "profile",
+      "text": {
+        "en": "For each NetBox you create a profile with its address and token. The token is stored encrypted with Windows."
+      }
+    },
+    {
+      "title": "Testing the connection",
+      "clip": "main",
+      "click": "ExportButton",
+      "text": {
+        "en": "With Test connection you see at once whether the NetBox can be reached, which version it has and which user the token belongs to."
+      }
+    },
+    {
+      "title": "Choosing object types",
+      "clip": "types",
+      "then": {
+        "clip": "types-api",
+        "at": 0.6
+      },
+      "text": {
+        "en": "For the export you tick what you need: whole areas or single types. The tree is ordered like the menu of NetBox. Or you switch to the order of the API."
+      }
+    },
+    {
+      "title": "Filters and dependencies",
+      "clip": "export",
+      "marks": [
+        {
+          "point": "FilterBox",
+          "from": 0.05,
+          "to": 0.38
+        },
+        {
+          "point": "DependenciesBox",
+          "from": 0.42,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "en": "Filters narrow it down, here to the site Berlin. If you like, the dependencies come along, which means everything that the selection refers to, for example the manufacturer of a device."
+      }
+    },
+    {
+      "title": "Exporting",
+      "clip": "export",
+      "click": "start",
+      "then": {
+        "clip": "exported",
+        "at": 0.6
+      },
+      "text": {
+        "en": "You save as YAML or JSON, in one file or in a folder. The export only reads. Afterwards you see how many objects are in the file."
+      }
+    },
+    {
+      "title": "Preparing the import",
+      "clip": "loaded",
+      "marks": [
+        {
+          "point": "types",
+          "from": 0.25,
+          "to": 0.5
+        },
+        {
+          "point": "modes",
+          "from": 0.55,
+          "to": 0.97
+        }
+      ],
+      "text": {
+        "en": "In the target you load the file. On the left you choose which types are imported. On the right you decide whether the program creates new objects, updates existing ones or does both."
+      }
+    },
+    {
+      "title": "The plan comes first",
+      "clip": "plan",
+      "marks": [
+        {
+          "point": "ResultMessage",
+          "from": 0.05,
+          "to": 0.4
+        },
+        {
+          "point": "EntryGrid",
+          "from": 0.45,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "en": "Then you create the plan. Nothing is written yet. You see what is new and what changes, every field with its old and new value."
+      }
+    },
+    {
+      "title": "Selecting single objects",
+      "clip": "selected",
+      "marks": [
+        {
+          "point": "SelectionText",
+          "from": 0.4,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "en": "You can also select single objects, for example only this switch. The program automatically ticks whatever else it needs in the target."
+      }
+    },
+    {
+      "title": "Seeing errors beforehand",
+      "clip": "errors",
+      "marks": [
+        {
+          "point": "EntryGrid",
+          "from": 0.35,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "en": "If something that an object needs is missing, the plan already shows it as an error, with the reason. Here, the device types were deselected."
+      }
+    },
+    {
+      "title": "Applying",
+      "clip": "plan",
+      "click": "apply",
+      "then": {
+        "clip": "question",
+        "at": 0.62
+      },
+      "text": {
+        "en": "If everything is right, you click Apply. The program asks once more and then writes everything in the right order."
+      }
+    },
+    {
+      "title": "The result",
+      "clip": "result",
+      "click": "log",
+      "text": {
+        "en": "Afterwards you see for every object what happened and which ID it has in the target. You can save the log as a file."
+      }
+    },
+    {
+      "title": "Command line",
+      "clip": "cli",
+      "text": {
+        "en": "Exporting and importing also work on the command line, for example in scripts. It uses the same profiles. Without the option apply, the import only shows the plan."
+      }
+    },
+    {
+      "title": "Help in the program",
+      "clip": "manual",
+      "then": {
+        "clip": "light",
+        "at": 0.6
+      },
+      "text": {
+        "en": "The F one key opens the manual, right at the matching topic. The program is available in German and English, in dark and light."
+      }
+    },
+    {
+      "title": "Your data",
+      "card": true,
+      "text": {
+        "en": "The program connects only to the NetBox instances that you enter. Tokens never appear in export files or logs."
+      }
+    },
+    {
+      "title": "Good to know",
+      "card": true,
+      "text": {
+        "en": "You need NetBox four point five or newer. Plugin data is not transferred, and nothing is ever deleted in the target. An import cannot be undone, so back up the database first."
+      }
+    }
+  ]
+}

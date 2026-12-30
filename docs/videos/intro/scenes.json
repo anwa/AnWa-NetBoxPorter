@@ -1,0 +1,231 @@
+{
+  "product": "AnWa NetBoxPorter",
+  "version": "0.10.0",
+  "maxSeconds": 300,
+  "voiceNote": "Sprecherstimmen künstlich erzeugt",
+  "languages": [
+    {
+      "id": "de",
+      "track": "Deutsch",
+      "iso": "deu",
+      "voice": "rKiu7lQ4c5P3az3745s3",
+      "voiceName": "Carla Blum"
+    },
+    {
+      "id": "by",
+      "track": "Bairisch",
+      "iso": "bar",
+      "voice": "1kRkkTk6CySAmbtAq5Qe",
+      "voiceName": "Bettina Bayrisch"
+    }
+  ],
+  "scenes": [
+    {
+      "title": "Von NetBox zu NetBox",
+      "clip": "main",
+      "card": true,
+      "text": {
+        "de": "Du willst Geräte, Standorte oder IP-Adressen aus einer NetBox in eine andere übernehmen? Die IDs sind in jeder Instanz anders. AnWa NetBoxPorter kümmert sich darum.",
+        "by": "Servus! Du mechst Geräte, Standorte oda IP-Adressn aus oana NetBox in a andere übernehma? De IDs san in jeder Instanz anders. AnWa NetBoxPorter kümmert se drum."
+      }
+    },
+    {
+      "title": "Namen statt Nummern",
+      "clip": "yaml",
+      "text": {
+        "de": "Das Programm schreibt die Daten in eine Datei. Verweise stehen dort mit einem eindeutigen Namen, hier zum Beispiel der Standort Berlin. So passt die Datei zu jeder NetBox.",
+        "by": "As Programm schreibt de Daten in a Datei. Verweise stengan do mit am eindeutign Nama, do zum Beispui da Standort Berlin. So passt de Datei zu jeder NetBox."
+      }
+    },
+    {
+      "title": "Verbindungsprofile",
+      "clip": "profile",
+      "text": {
+        "de": "Für jede NetBox legst du ein Profil an, mit Adresse und Token. Der Token wird mit Windows verschlüsselt gespeichert.",
+        "by": "Fia jede NetBox legst a Profil o, mit Adress und Token. Da Token werd mit Windows verschlüsselt gspeichert."
+      }
+    },
+    {
+      "title": "Verbindung testen",
+      "clip": "main",
+      "click": "ExportButton",
+      "text": {
+        "de": "Mit Verbindung testen siehst du sofort, ob die NetBox erreichbar ist, welche Version sie hat und welcher Benutzer zum Token gehört.",
+        "by": "Mit Verbindung testen siehgst sofort, ob de NetBox erreichbar is, wos fia a Version s hod und wos fia a Benutzer zum Token ghert."
+      }
+    },
+    {
+      "title": "Objekttypen wählen",
+      "clip": "types",
+      "then": {
+        "clip": "types-api",
+        "at": 0.6
+      },
+      "text": {
+        "de": "Für den Export hakst du an, was du brauchst: ganze Bereiche oder einzelne Typen. Der Baum ist geordnet wie das Menü von NetBox. Oder du schaltest um auf die Ordnung der API.",
+        "by": "Fia an Export hakst o, wos'd brauchst: ganze Bereiche oda oanzelne Typn. Da Baam is gordnet wia as Menü vo NetBox. Oda du schoitst um auf de Ordnung vo da API."
+      }
+    },
+    {
+      "title": "Filter und Abhängigkeiten",
+      "clip": "export",
+      "marks": [
+        {
+          "point": "FilterBox",
+          "from": 0.05,
+          "to": 0.38
+        },
+        {
+          "point": "DependenciesBox",
+          "from": 0.42,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "de": "Mit Filtern grenzt du ein, hier auf den Standort Berlin. Auf Wunsch kommen die Abhängigkeiten mit, also alles, worauf die Auswahl verweist, zum Beispiel der Hersteller eines Geräts.",
+        "by": "Mit Filter grenzt ei, do auf'n Standort Berlin. Wennst mogst, kemman de Abhängigkeiten mit, oiso ois, wo de Auswahl drauf verweist, zum Beispui da Hersteller vo am Gerät."
+      }
+    },
+    {
+      "title": "Exportieren",
+      "clip": "export",
+      "click": "start",
+      "then": {
+        "clip": "exported",
+        "at": 0.6
+      },
+      "text": {
+        "de": "Du speicherst als YAML oder JSON, in einer Datei oder in einem Ordner. Der Export liest nur. Danach siehst du, wie viele Objekte in der Datei sind.",
+        "by": "Du speicherst ois YAML oda JSON, in oana Datei oda in am Ordner. Da Export liest grod. Danach siehgst, wia vui Objekte in da Datei san."
+      }
+    },
+    {
+      "title": "Import vorbereiten",
+      "clip": "loaded",
+      "marks": [
+        {
+          "point": "types",
+          "from": 0.25,
+          "to": 0.5
+        },
+        {
+          "point": "modes",
+          "from": 0.55,
+          "to": 0.97
+        }
+      ],
+      "text": {
+        "de": "Im Ziel lädst du die Datei. Links wählst du, welche Typen übernommen werden. Rechts legst du fest, ob das Programm neue Objekte anlegt, vorhandene ändert oder beides.",
+        "by": "Im Ziel lädst de Datei. Links suachst aus, wos fia Typn übernomma wern. Rechts legst fest, ob as Programm neie Objekte olegt, vorhandene ändert oda boads."
+      }
+    },
+    {
+      "title": "Erst der Plan",
+      "clip": "plan",
+      "marks": [
+        {
+          "point": "ResultMessage",
+          "from": 0.05,
+          "to": 0.4
+        },
+        {
+          "point": "EntryGrid",
+          "from": 0.45,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "de": "Dann erstellst du den Plan. Geschrieben wird dabei noch nichts. Du siehst, was neu ist und was sich ändert, jedes Feld mit altem und neuem Wert.",
+        "by": "Nacha machst an Plan. Gschriebn werd dabei no nix. Du siehgst, wos nei is und wos se ändert, jeds Feld mit oidm und neiem Wert."
+      }
+    },
+    {
+      "title": "Einzeln auswählen",
+      "clip": "selected",
+      "marks": [
+        {
+          "point": "SelectionText",
+          "from": 0.4,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "de": "Du kannst auch einzelne Objekte auswählen, zum Beispiel nur diesen Switch. Was er im Ziel noch braucht, hakt das Programm von selbst mit an.",
+        "by": "Du konnst aa oanzelne Objekte aussuacha, zum Beispui grod den Switch. Wos der im Ziel no braucht, hakt as Programm vo selba mit o."
+      }
+    },
+    {
+      "title": "Fehler vorher sehen",
+      "clip": "errors",
+      "marks": [
+        {
+          "point": "EntryGrid",
+          "from": 0.35,
+          "to": 0.95
+        }
+      ],
+      "text": {
+        "de": "Fehlt etwas, das ein Objekt braucht, steht es schon im Plan als Fehler, mit dem Grund. Hier wurden die Gerätetypen abgewählt.",
+        "by": "Wenn wos fehlt, wos a Objekt braucht, steht's scho im Plan ois Fehler, mit'm Grund. Do san de Gerätetypn abgwählt worn."
+      }
+    },
+    {
+      "title": "Übernehmen",
+      "clip": "plan",
+      "click": "apply",
+      "then": {
+        "clip": "question",
+        "at": 0.62
+      },
+      "text": {
+        "de": "Passt alles, klickst du auf Übernehmen. Das Programm fragt noch einmal nach und schreibt dann alles in der richtigen Reihenfolge.",
+        "by": "Wenn ois passt, klickst auf Übernehmen. As Programm frogt no amoi noch und schreibt nacha ois in da richtign Reihenfoig."
+      }
+    },
+    {
+      "title": "Das Ergebnis",
+      "clip": "result",
+      "click": "log",
+      "text": {
+        "de": "Danach steht bei jedem Objekt, was passiert ist und welche ID es im Ziel hat. Das Protokoll kannst du als Datei speichern.",
+        "by": "Danach steht bei jedm Objekt, wos passiert is und wos fia a ID s im Ziel hod. As Protokoll konnst ois Datei speichern."
+      }
+    },
+    {
+      "title": "Kommandozeile",
+      "clip": "cli",
+      "text": {
+        "de": "Exportieren und importieren kannst du auch auf der Kommandozeile, zum Beispiel in Skripten. Sie verwendet dieselben Profile. Ohne die Option apply zeigt der Import nur den Plan.",
+        "by": "As Exportiern und Importiern geht aa auf da Kommandozeile, zum Beispui fia Skripte. De nimmt de gleichn Profile. Ohne de Option apply zoagt da Import grod an Plan."
+      }
+    },
+    {
+      "title": "Hilfe im Programm",
+      "clip": "manual",
+      "then": {
+        "clip": "light",
+        "at": 0.6
+      },
+      "text": {
+        "de": "Mit der Taste F eins öffnest du das Handbuch, gleich beim passenden Thema. Das Programm gibt es auf Deutsch und Englisch, dunkel und hell.",
+        "by": "Mit da Tastn F oans machst as Handbuch auf, glei beim passendn Thema. As Programm gibt's auf Deitsch und Englisch, dunkl und hell."
+      }
+    },
+    {
+      "title": "Deine Daten",
+      "card": true,
+      "text": {
+        "de": "Das Programm verbindet sich nur mit den NetBox-Instanzen, die du einträgst. Tokens stehen nie in Exportdateien oder Protokollen.",
+        "by": "As Programm verbindt se grod mit de NetBox-Instanzn, de wo du eitrogst. Tokens stengan nia in Exportdateien oda Protokolln."
+      }
+    },
+    {
+      "title": "Gut zu wissen",
+      "card": true,
+      "text": {
+        "de": "Du brauchst NetBox vier Punkt fünf oder neuer. Daten von Plugins werden nicht übertragen, und gelöscht wird im Ziel nie etwas. Ein Import lässt sich nicht rückgängig machen. Sichere deshalb vorher die Datenbank.",
+        "by": "Du brauchst NetBox vier Punkt fünf oda neier. Daten vo Plugins wern ned übertrogn, und glöscht werd im Ziel nia wos. An Import konnst ned rückgängig macha. Drum sicher vorher de Datenbank. Pfiat di!"
+      }
+    }
+  ]
+}
