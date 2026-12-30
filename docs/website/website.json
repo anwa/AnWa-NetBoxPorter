@@ -1,0 +1,53 @@
+{
+  "slug": "anwa-netboxporter",
+  "reviewed": "0.10.0",
+  "name": "AnWa NetBoxPorter",
+  "order": 50,
+  "license": "MIT",
+  "github": "https://github.com/anwa/AnWa-NetBoxPorter",
+  "platforms": "Windows 10/11 (x64)",
+  "icon": "src/AnWa.NetBoxPorter.Gui/Resources/AppIcon.svg",
+  "category": { "de": "Netzwerk", "en": "Network" },
+  "status": { "de": "In Entwicklung, gut nutzbar", "en": "In development, usable" },
+  "tagline": {
+    "de": "Überträgt Daten zwischen NetBox-Instanzen, mit Vorschau jeder Änderung vor dem Import.",
+    "en": "Moves data between NetBox instances, with a preview of every change before the import."
+  },
+  "notice": {
+    "de": "Ein Import ändert die Ziel-NetBox und lässt sich mit dem Programm nicht rückgängig machen. Prüfe den Plan, und sichere vor einem großen Import die Datenbank.",
+    "en": "An import changes the target NetBox, and the program cannot undo it. Check the plan, and back up the database before a large import."
+  },
+  "changelog_language": "en",
+  "screenshots": [
+    {
+      "path": { "de": "docs/manual/images/import-plan.de.png", "en": "docs/manual/images/import-plan.en.png" },
+      "title": { "de": "Importplan vor dem Übernehmen", "en": "Import plan before applying" }
+    },
+    {
+      "path": { "de": "docs/manual/images/export.de.png", "en": "docs/manual/images/export.en.png" },
+      "title": { "de": "Export mit Filter und Abhängigkeiten", "en": "Export with filter and dependencies" }
+    },
+    {
+      "path": { "de": "docs/manual/images/import-result.de.png", "en": "docs/manual/images/import-result.en.png" },
+      "title": { "de": "Ergebnis eines Imports", "en": "Result of an import" }
+    },
+    {
+      "path": { "de": "docs/manual/images/main.de.png", "en": "docs/manual/images/main.en.png" },
+      "title": { "de": "Profile und Verbindungstest", "en": "Profiles and connection test" }
+    },
+    {
+      "path": { "de": "screenshots/cli.de.png", "en": "screenshots/cli.en.png" },
+      "own": true,
+      "title": { "de": "Export und Importplan auf der Kommandozeile", "en": "Export and import plan on the command line" }
+    },
+    {
+      "path": { "de": "screenshots/dark.de.png", "en": "screenshots/dark.en.png" },
+      "own": true,
+      "title": { "de": "Dunkle Darstellung", "en": "Dark mode" }
+    }
+  ],
+  "manuals": {
+    "de": { "kind": "file", "path": "docs/manual/manual.de.md", "split": 2 },
+    "en": { "kind": "file", "path": "docs/manual/manual.en.md", "split": 2 }
+  }
+}
